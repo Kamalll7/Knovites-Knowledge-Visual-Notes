@@ -104,6 +104,10 @@ test.describe('Canvas text edit mode E2E [T4.4, FR-CVS-04, FR-TXT-01, E4]', () =
     await page.mouse.down()
     await page.mouse.move(surface.box.x + 200, surface.box.y + 52, { steps: 8 })
     await page.mouse.up()
+    // The drag selected text inside the editor (React Flow's `user-select: none` is overridden).
+    expect(
+      (await page.evaluate(() => window.getSelection()?.toString() ?? '')).length,
+    ).toBeGreaterThan(3)
     await page.mouse.wheel(0, 300)
     await page.mouse.wheel(200, 0)
     const boxAfter = (await center(page, 'canvas-editing-card-surface-e_text0001')).box

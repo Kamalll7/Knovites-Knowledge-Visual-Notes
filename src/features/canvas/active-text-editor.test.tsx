@@ -67,3 +67,76 @@ describe('ActiveTextEditor single live instance [T4.4, FR-CVS-04, FR-TXT-08]', (
     expect(onEditorChange.mock.calls.at(-1)![0]).toBeNull()
   })
 })
+
+describe('ActiveTextEditor link sanitization and Markdown input rules [T4.5, FR-TXT-02, FR-TXT-06]', () => {
+  function typeText(editor: Editor, text: string) {
+    // Drive ProseMirror's text input path so input rules fire, as real typing does.
+    for (const char of text) {
+      const { from, to } = editor.state.selection
+      const handled = editor.view.someProp('handleTextInput', (f) =>
+        f(editor.view, from, to, char, () => editor.state.tr.insertText(char, from, to)),
+      )
+      if (!handled) editor.view.dispatch(editor.state.tr.insertText(char, from, to))
+    }
+  }
+
+  function freshEditor() {
+    const view = setup({ type: 'doc', content: [{ type: 'paragraph' }] })
+    return { ...view, editor: view.getEditor()! }
+  }
+
+  it('drops javascript:/data: links from pasted HTML and refuses them in setLink', () => {
+    const { editor, onChange } = freshEditor()
+    act(() => {
+      editor.commands.insertContent(
+        '<p><a href="javascript:alert(1)">bad</a> <a href="data:text/html,x">data</a> <a href="https://ok.example">ok</a></p>',
+      )
+    })
+    const saved = JSON.stringify(onChange.mock.calls.at(-1)![0])
+    expect(saved).not.toContain('javascript:')
+    expect(saved).not.toContain('data:text')
+    expect(saved).toContain('https://ok.example')
+
+    act(() => {
+      editor.chain().selectAll().setLink({ href: 'javascript:alert(2)' }).run()
+    })
+    expect(JSON.stringify(editor.getJSON())).not.toContain('javascript:')
+  })
+
+  it.each([
+    ['# ', 'heading'],
+    ['- ', 'bulletList'],
+    ['1. ', 'orderedList'],
+    // TipTap 3.34 code-block rule: /^```([a-z]+)?[\s\n]$/ (needs a trailing space or Enter).
+    ['``` ', 'codeBlock'],
+  ])('"%s" turns the block into %s', (trigger, nodeType) => {
+    const { editor } = freshEditor()
+    act(() => {
+      typeText(editor, trigger)
+    })
+    expect(editor.getJSON().content?.[0]?.type).toBe(nodeType)
+  })
+
+  it.each([
+    ['**bold** ', 'bold'],
+    ['*it* ', 'italic'],
+    ['`code` ', 'code'],
+  ])('"%s" applies the %s mark', (typed, mark) => {
+    const { editor } = freshEditor()
+    act(() => {
+      typeText(editor, typed)
+    })
+    expect(JSON.stringify(editor.getJSON())).toContain(`"type":"${mark}"`)
+  })
+
+  it('"```python " opens a code block with that language', () => {
+    const { editor } = freshEditor()
+    act(() => {
+      typeText(editor, '```python ')
+    })
+    expect(editor.getJSON().content?.[0]).toMatchObject({
+      type: 'codeBlock',
+      attrs: { language: 'python' },
+    })
+  })
+})

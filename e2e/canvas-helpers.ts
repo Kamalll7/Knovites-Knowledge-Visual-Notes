@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs'
+import { inflateSync } from 'node:zlib'
 import { expect, type Page } from '@playwright/test'
 
 export const VIEWPORT = { width: 1280, height: 800 }
@@ -54,13 +55,13 @@ export async function readRootElements(page: Page): Promise<Record<string, Store
   })
 }
 
-export async function seedRootCanvas(page: Page) {
-  await page.evaluate(async () => {
+export async function seedRootCanvas(page: Page, customDoc?: unknown) {
+  await page.evaluate(async (custom) => {
     const para = (text: string) => ({
       type: 'doc',
       content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
     })
-    const doc = {
+    const defaultDoc = {
       schema: 2,
       elements: {
         e_text0001: {
@@ -111,6 +112,7 @@ export async function seedRootCanvas(page: Page) {
         },
       },
     }
+    const doc = custom ?? defaultDoc
     await new Promise<void>((resolve, reject) => {
       const req = indexedDB.open('knovites-local')
       req.onerror = () => reject(req.error)
@@ -139,7 +141,7 @@ export async function seedRootCanvas(page: Page) {
         }
       }
     })
-  })
+  }, customDoc)
 }
 
 export async function waitSaved(page: Page, since?: Record<string, StoredEl>) {
@@ -182,4 +184,95 @@ export async function openSeededHome(page: Page) {
   await page.reload()
   await expect(page.getByTestId('canvas-text-node-e_text0001')).toBeVisible()
   await expect(page.getByTestId('canvas-workspace')).toHaveAttribute('data-element-count', '3')
+}
+
+/** Decodes an 8-bit RGB/RGBA, non-interlaced PNG (Playwright screenshots) into raw pixel rows. */
+function decodePng(png: Buffer): {
+  width: number
+  height: number
+  bpp: number
+  rows: Uint8Array[]
+} {
+  let offset = 8
+  let width = 0
+  let height = 0
+  let bpp = 4
+  const idat: Buffer[] = []
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset)
+    const type = png.toString('ascii', offset + 4, offset + 8)
+    const data = png.subarray(offset + 8, offset + 8 + length)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      height = data.readUInt32BE(4)
+      bpp = data[9] === 6 ? 4 : 3
+    } else if (type === 'IDAT') {
+      idat.push(data)
+    }
+    offset += 12 + length
+  }
+  const raw = inflateSync(Buffer.concat(idat))
+  const stride = width * bpp
+  const rows: Uint8Array[] = []
+  let prev = new Uint8Array(stride)
+  let pos = 0
+  for (let y = 0; y < height; y++) {
+    const filter = raw[pos++]!
+    const line = new Uint8Array(raw.subarray(pos, pos + stride))
+    pos += stride
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? line[x - bpp]! : 0
+      const b = prev[x]!
+      const c = x >= bpp ? prev[x - bpp]! : 0
+      let add = 0
+      if (filter === 1) add = a
+      else if (filter === 2) add = b
+      else if (filter === 3) add = (a + b) >> 1
+      else if (filter === 4) {
+        const p = a + b - c
+        const pa = Math.abs(p - a)
+        const pb = Math.abs(p - b)
+        const pc = Math.abs(p - c)
+        add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c
+      }
+      line[x] = (line[x]! + add) & 255
+    }
+    rows.push(line)
+    prev = line
+  }
+  return { width, height, bpp, rows }
+}
+
+/**
+ * Pixel comparison of two same-size screenshots: `differing` counts pixels with any RGB change,
+ * `beyondTolerance` those where a channel differs by more than `tolerance` colour units.
+ */
+export function comparePngs(
+  a: Buffer,
+  b: Buffer,
+  tolerance: number,
+): { sameSize: boolean; differing: number; beyondTolerance: number; maxDelta: number } {
+  const pa = decodePng(a)
+  const pb = decodePng(b)
+  if (pa.width !== pb.width || pa.height !== pb.height) {
+    return { sameSize: false, differing: -1, beyondTolerance: -1, maxDelta: 255 }
+  }
+  let differing = 0
+  let beyondTolerance = 0
+  let maxDelta = 0
+  for (let y = 0; y < pa.height; y++) {
+    for (let x = 0; x < pa.width; x++) {
+      let delta = 0
+      for (let ch = 0; ch < 3; ch++) {
+        delta = Math.max(
+          delta,
+          Math.abs(pa.rows[y]![x * pa.bpp + ch]! - pb.rows[y]![x * pb.bpp + ch]!),
+        )
+      }
+      if (delta > 0) differing++
+      if (delta > tolerance) beyondTolerance++
+      maxDelta = Math.max(maxDelta, delta)
+    }
+  }
+  return { sameSize: true, differing, beyondTolerance, maxDelta }
 }
