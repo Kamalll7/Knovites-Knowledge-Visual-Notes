@@ -1,5 +1,6 @@
 import {
   ASSETS_DIR,
+  ASSET_PATH_REGEX,
   CANVAS_FILE,
   KNOVITES_META_FILE,
   NODE_META_FILE,
@@ -803,6 +804,82 @@ export async function saveAsset(db: KnovitesDatabase, asset: StoredAssetRecord):
     path: normalizedPath,
     basePath: normalizedBasePath,
   })
+}
+
+const ASSET_MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+}
+
+function assertAssetPath(path: string): string {
+  const normalized = normalizeAssetRelativePath(path)
+  if (!ASSET_PATH_REGEX.test(normalized)) {
+    throw new Error('Expected an asset path of the form assets/<16-hex>.<png|jpg|jpeg|webp|gif>')
+  }
+  return normalized
+}
+
+/** Active (`deletedAt === 0`) asset bytes as a `Blob` typed by extension, or `null` (`FR-IMG-04`). */
+export async function loadAssetBlob(
+  db: KnovitesDatabase,
+  nodeId: string,
+  path: string,
+): Promise<Blob | null> {
+  const record = await db.assets.get([nodeId, assertAssetPath(path)])
+  if (!record || record.deletedAt !== 0) return null
+  const extension = record.path.slice(record.path.lastIndexOf('.') + 1)
+  const type = ASSET_MIME_BY_EXTENSION[extension] ?? 'application/octet-stream'
+  if (record.blob instanceof Blob) {
+    return record.blob.type === type ? record.blob : new Blob([record.blob], { type })
+  }
+  // Same-realm copy: IndexedDB implementations may hand back typed arrays from another realm.
+  return new Blob([Uint8Array.from(record.blob)], { type })
+}
+
+/**
+ * Stores a newly imported asset (`dirty: 1`, never synced). Content-addressed paths make an
+ * existing active record identical, so it is kept as is (including its sync state).
+ */
+export async function putAssetIfAbsent(
+  db: KnovitesDatabase,
+  nodeId: string,
+  path: string,
+  blob: Blob,
+): Promise<'created' | 'exists'> {
+  const normalized = assertAssetPath(path)
+  // Bytes, not Blob: read before the transaction (Dexie transactions must not await other
+  // promises) and portable across IndexedDB implementations; `loadAssetBlob` restores the type.
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  return db.transaction('rw', db.assets, async () => {
+    const existing = await db.assets.get([nodeId, normalized])
+    if (existing && existing.deletedAt === 0) return 'exists'
+    await db.assets.put({
+      nodeId,
+      path: normalized,
+      basePath: null,
+      blob: bytes,
+      sha: null,
+      dirty: 1,
+      deletedAt: 0,
+    })
+    return 'created'
+  })
+}
+
+/** Copies an asset into another node (cross-node paste); `false` when the source is missing. */
+export async function copyAsset(
+  db: KnovitesDatabase,
+  fromNodeId: string,
+  toNodeId: string,
+  path: string,
+): Promise<boolean> {
+  const blob = await loadAssetBlob(db, fromNodeId, path)
+  if (!blob) return false
+  if (fromNodeId !== toNodeId) await putAssetIfAbsent(db, toNodeId, path, blob)
+  return true
 }
 
 /**
