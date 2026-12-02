@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import { createIdGenerator, nowUtcIso } from '@/app/clock-id'
 import {
+  ASSET_PATH_REGEX,
   createEmptyCanvas,
   extractKnovitesLinkTargetsFromCanvas,
   type CanvasJson,
@@ -33,6 +34,9 @@ import {
 import {
   appendErrorLog,
   applyChangeset,
+  copyAsset,
+  loadAssetBlob,
+  putAssetIfAbsent,
   finalizeSoftDeletes,
   getCanvasRecord,
   loadActiveCanvasDocs,
@@ -118,7 +122,12 @@ export interface PendingUndoDelete {
   deletedAt: string
 }
 
-export type StoreActionErrorReason = TreeOperationErrorReason | 'readonly_tab' | 'storage_error'
+export type StoreActionErrorReason =
+  TreeOperationErrorReason | 'readonly_tab' | 'storage_error' | 'invalid_path'
+
+/** Result of page asset writes (`T4.8`). */
+export type AssetOperationResult =
+  { ok: true } | { ok: false; reason: StoreActionErrorReason; message: string }
 
 export type StoreOperationResult =
   | {
@@ -143,6 +152,10 @@ export interface WorkspaceStorageAdapter {
   ) => Promise<RestoreSoftDeleteResult>
   finalizeSoftDeletes: (now: string, nodeIds?: readonly string[]) => Promise<void>
   appendErrorLog: (entry: ErrorLogRecord) => Promise<void>
+  /** Image assets (`FR-IMG`); optional so tree-only adapters keep working. */
+  loadAsset?: (nodeId: string, path: string) => Promise<Blob | null>
+  putAsset?: (nodeId: string, path: string, blob: Blob) => Promise<'created' | 'exists'>
+  copyAsset?: (fromNodeId: string, toNodeId: string, path: string) => Promise<boolean>
 }
 
 export interface WorkspaceStoreDeps {
@@ -171,6 +184,14 @@ export interface WorkspaceStoreState {
   resolvePageTarget: (nodeId: string) => PageTarget | null
   loadPageCanvas: (nodeId: string) => Promise<LoadedPageCanvas>
   savePageCanvas: (nodeId: string, doc: CanvasJson) => Promise<StoreOperationResult>
+  /** Active asset bytes of a page, `null` when missing (`FR-IMG-04`). Rejects on storage errors. */
+  loadPageAsset: (nodeId: string, path: string) => Promise<Blob | null>
+  savePageAsset: (nodeId: string, path: string, blob: Blob) => Promise<AssetOperationResult>
+  copyPageAsset: (
+    fromNodeId: string,
+    toNodeId: string,
+    path: string,
+  ) => Promise<AssetOperationResult>
   createNode: (input: {
     title: string
     parentId: string | null
@@ -259,6 +280,9 @@ export function createDexieWorkspaceAdapter(db: KnovitesDatabase): WorkspaceStor
       await finalizeSoftDeletes(db, now, nodeIds)
     },
     appendErrorLog: (entry) => appendErrorLog(db, entry),
+    loadAsset: (nodeId, path) => loadAssetBlob(db, nodeId, path),
+    putAsset: (nodeId, path, blob) => putAssetIfAbsent(db, nodeId, path, blob),
+    copyAsset: (fromNodeId, toNodeId, path) => copyAsset(db, fromNodeId, toNodeId, path),
   }
 }
 
@@ -393,6 +417,65 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           // Storage itself may be unavailable or full; do not mask primary state
         }
       }
+
+      /** Write guards shared by page asset operations (`T4.8`). */
+      const guardAssetWrite = (nodeId: string, path: string): AssetOperationResult | null => {
+        const state = get()
+        if (state.isReadOnlyTab) {
+          return {
+            ok: false,
+            reason: 'readonly_tab',
+            message: 'This tab is read-only because another tab holds write access.',
+          }
+        }
+        if (state.storageError !== null) {
+          return {
+            ok: false,
+            reason: 'storage_error',
+            message:
+              'Cannot add images while local storage has unsaved changes. Retry saving first.',
+          }
+        }
+        if (!ASSET_PATH_REGEX.test(path)) {
+          return { ok: false, reason: 'invalid_path', message: `Invalid asset path "${path}".` }
+        }
+        if (!deps.storage.putAsset || !deps.storage.copyAsset) {
+          return { ok: false, reason: 'storage_error', message: 'Image storage is unavailable.' }
+        }
+        if (isVirtualRootId(nodeId)) {
+          if (state.rootHome.corrupt || state.rootHome.newerSchemaVersion !== undefined) {
+            return { ok: false, reason: 'corrupt_node', message: 'The home page is read-only.' }
+          }
+          return null
+        }
+        const node = state.tree.nodes[nodeId]
+        if (!node) {
+          return { ok: false, reason: 'not_found', message: `Node "${nodeId}" does not exist.` }
+        }
+        if (node.corrupt || node.newerSchemaVersion !== undefined) {
+          return { ok: false, reason: 'corrupt_node', message: `Node "${node.path}" is read-only.` }
+        }
+        return null
+      }
+
+      const rememberAsset = (nodeId: string, path: string) => {
+        set((draft) => {
+          const list = isVirtualRootId(nodeId)
+            ? draft.rootHome.assets
+            : draft.tree.nodes[nodeId]?.assets
+          if (list && !list.includes(path)) list.push(path)
+          if (isVirtualRootId(nodeId)) {
+            const rootAssets = (draft.tree.rootAssets ??= [])
+            if (!rootAssets.includes(path)) rootAssets.push(path)
+          }
+        })
+      }
+
+      const assetStorageFailure = (error: unknown): AssetOperationResult => ({
+        ok: false,
+        reason: 'storage_error',
+        message: extractErrorMessage(error),
+      })
 
       const executeTreeMutation = async (
         runDomain: (tree: TreeState, now: string) => ReturnType<typeof domainCreateNode>,
@@ -614,6 +697,39 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
             ok: true,
             nodeId,
           }
+        },
+
+        loadPageAsset: async (nodeId: string, path: string): Promise<Blob | null> => {
+          if (!deps.storage.loadAsset || !ASSET_PATH_REGEX.test(path)) return null
+          return deps.storage.loadAsset(nodeId, path)
+        },
+
+        savePageAsset: async (nodeId, path, blob) => {
+          const blocked = guardAssetWrite(nodeId, path)
+          if (blocked) return blocked
+          try {
+            await deps.storage.putAsset!(nodeId, path, blob)
+          } catch (error) {
+            return assetStorageFailure(error)
+          }
+          rememberAsset(nodeId, path)
+          return { ok: true }
+        },
+
+        copyPageAsset: async (fromNodeId, toNodeId, path) => {
+          const blocked = guardAssetWrite(toNodeId, path)
+          if (blocked) return blocked
+          let copied: boolean
+          try {
+            copied = await deps.storage.copyAsset!(fromNodeId, toNodeId, path)
+          } catch (error) {
+            return assetStorageFailure(error)
+          }
+          if (!copied) {
+            return { ok: false, reason: 'not_found', message: 'The source image is missing.' }
+          }
+          rememberAsset(toNodeId, path)
+          return { ok: true }
         },
 
         createNode: (input) =>
