@@ -67,6 +67,22 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-02 — Rich text: highlight tertunda, paritas piksel, dan format seluruh kotak (`T4.5`)
+- Task: T4.5 / FR-TXT-02, FR-TXT-03, FR-TXT-05, FR-TXT-06, FR-TXT-08
+- Masalah atau ambiguitas:
+  1. **Syntax highlighting (FR-TXT-03) belum bisa dibuat**: butuh `@tiptap/extension-code-block-lowlight` + `lowlight` (lihat entri T4.4 butir 1, menunggu persetujuan dependency). Pemilih bahasa, font monospace, label bahasa, dan tombol salin sudah ada; atribut `language` tersimpan sehingga highlight akan langsung aktif setelah paket dipasang.
+  2. Input rule blok kode TipTap 3.34 (`/^```([a-z]+)?[\s\n]$/`) butuh spasi/Enter setelah tiga backtick (`` ```python `` + spasi menyetel bahasa). FR-TXT-02 menulis "tiga backtick jadi blok kode" tanpa detail pemicu.
+  3. **Paritas piksel statis vs edit (syarat M4 dari S2)**: struktur DOM, gaya terhitung, dan tinggi kotak identik (blok kode di editor memakai *node view* DOM yang sama dengan renderer statis). Namun Chromium **kadang** meng-*anti-alias* sudut membulat blok kode berbeda **±1 unit warna pada 22 piksel** di layer portal editor (terukur 2026-12-02; berubah antara run, dipengaruhi status fokus). Tiga percobaan perbaikan (posisi wrapper/overlay, ligatur, blur + repaint paksa) tidak membuatnya deterministik. Hipotesis: rasterisasi layer portal (`z-index: 1000` di dalam transform viewport) vs layer node.
+  4. Ligatur: CSS dasar TipTap mematikan ligatur di editor; renderer statis kini ikut mematikannya. Dengan font cadangan saat ini (Inter dkk. belum self-hosted) tidak ada beda glyph yang terukur (mutasi `M-45-PARITY-STATIC-LIGA` ekuivalen).
+  5. FR-TXT-05 tidak menyebut dari mana "perintah format" datang ketika kotak hanya terseleksi.
+- Keputusan sementara (opsi paling sederhana):
+  1. Highlight ditunda sampai dependency disetujui; tidak ada highlighter buatan sendiri.
+  2. Ikuti perilaku TipTap (spasi/Enter sebagai pemicu).
+  3. Tes paritas e2e menuntut **0 piksel dengan selisih > 1 unit** (dan `maxDelta ≤ 1`), ring fokus + caret dinonaktifkan eksplisit, tinggi dan editor tetap ter-mount; jumlah piksel ±1 dicatat sebagai anotasi tes (saat ini 22). Mutasi CSS satu-mode (padding/line-height editor) terbukti tertangkap.
+  4. Ligatur dimatikan di kedua mode (akurasi caret ProseMirror).
+  5. Kotak terseleksi (tanpa mode edit): `Ctrl/Cmd+B/I/U`, `Ctrl/Cmd+Shift+S`, dan tombol B/I/U/S di toolbar seleksi menerapkan mark ke **seluruh** teks kotak (di luar blok kode/kode inline); bila semua kotak terseleksi sudah memiliki mark itu, mark dihapus.
+- Perlu keputusan pemilik: **ya** untuk butir 3 (terima toleransi ±1 unit pada anti-aliasing, atau minta investigasi lanjutan), dan dependency lowlight (entri T4.4).
+
 ### 2026-12-02 — Mode edit teks: dependency font/lowlight tertunda & detail implementasi (`T4.4`)
 - Task: T4.4 / FR-CVS-04, FR-TXT-01, FR-TXT-04, FR-TXT-06, FR-TXT-08
 - Masalah atau ambiguitas:
