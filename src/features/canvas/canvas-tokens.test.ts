@@ -56,6 +56,12 @@ describe('canvas semantic tokens & WCAG AA contrast [T4.2, FR-CVS-05]', () => {
       'utf8',
     )
 
+    const lowered = tokensCss.toLowerCase()
+    const darkStart = lowered.indexOf('.dark')
+    expect(darkStart).toBeGreaterThan(0)
+    const lightBlock = lowered.slice(0, darkStart)
+    const darkBlock = lowered.slice(darkStart)
+
     for (const theme of ['light', 'dark'] as const) {
       const p = CANVAS_TOKEN_PALETTE[theme]
 
@@ -73,6 +79,20 @@ describe('canvas semantic tokens & WCAG AA contrast [T4.2, FR-CVS-05]', () => {
           `--canvas-hl-${token}-fg: ${p.highlight[token].fg.toLowerCase()};`,
         )
       }
+
+      // Card fill/border tokens are synchronized too (T4.6, FR-CVS-05). The light theme block
+      // comes first in tokens.css, the dark theme block second.
+      const block = theme === 'light' ? lightBlock : darkBlock
+      for (const token of TEXT_COLOR_TOKENS) {
+        expect(block, `${theme} --canvas-card-bg-${token}`).toContain(
+          `--canvas-card-bg-${token}: ${p.cardBg[token].toLowerCase()};`,
+        )
+        expect(block, `${theme} --canvas-card-border-${token}`).toContain(
+          `--canvas-card-border-${token}: ${p.cardBorder[token].toLowerCase()};`,
+        )
+      }
+      expect(block).toContain('--canvas-card-bg-auto: var(--surface);')
+      expect(block).toContain('--canvas-card-border-auto: var(--border);')
 
       // Check WCAG AA (>= 4.5:1) for default --fg AND all 5 text tokens on --bg (frame "none"),
       // --surface (frame "auto"), and all 5 tinted card backgrounds
