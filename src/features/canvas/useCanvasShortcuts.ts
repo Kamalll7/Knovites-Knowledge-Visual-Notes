@@ -11,6 +11,7 @@ export type CanvasShortcutAction =
   | { readonly type: 'delete' }
   | { readonly type: 'duplicate' }
   | { readonly type: 'escape' }
+  | { readonly type: 'edit' }
   | { readonly type: 'nudge'; readonly dx: number; readonly dy: number }
   | { readonly type: 'zorder'; readonly direction: 'forward' | 'backward' }
   | { readonly type: 'tool'; readonly tool: CanvasTool }
@@ -65,6 +66,8 @@ export function resolveCanvasShortcut(event: CanvasKeyLike): CanvasShortcutActio
       return { type: 'delete' }
     case 'Escape':
       return { type: 'escape' }
+    case 'Enter':
+      return event.shiftKey ? null : { type: 'edit' }
     case 'ArrowLeft':
     case 'ArrowRight':
     case 'ArrowUp':

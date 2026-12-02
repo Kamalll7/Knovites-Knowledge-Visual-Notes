@@ -258,3 +258,70 @@
     transparent calc(50% + 1px)
   );
 }
+
+/* ---------------------------------------------------------------------------------------------
+   T4.4 — edit mode (FR-CVS-04, FR-TXT-01, FR-TXT-08)
+   --------------------------------------------------------------------------------------------- */
+
+/* Drag grip on the top edge: visible on hover/selection/edit; the only drag source while editing. */
+.knovites-drag-handle {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  width: 44px;
+  height: 14px;
+  transform: translateX(-50%);
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background-color: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.react-flow__node:hover .knovites-drag-handle,
+.knovites-drag-handle[data-visible='true'] {
+  opacity: 1;
+}
+
+.knovites-drag-handle:active {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knovites-drag-handle {
+    transition: none;
+  }
+}
+
+/* The live editor shares every rich-text rule with the static renderer (parity). */
+.knovites-active-editor .ProseMirror {
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.knovites-active-editor .ProseMirror pre {
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.knovites-canvas-card[data-editing='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+  cursor: text;
+}
+
+.knovites-editing-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+}

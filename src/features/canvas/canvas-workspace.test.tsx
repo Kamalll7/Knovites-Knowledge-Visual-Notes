@@ -13,6 +13,8 @@ import { createPlainTextDoc } from '@/features/canvas/canvas-model'
 import { sortedElementIdsByZ } from '@/features/canvas/canvas-operations'
 
 const capturedFlowProps: Array<Record<string, unknown>> = []
+const viewportState = { zoom: 1 }
+const setCenterMock = vi.fn()
 
 vi.mock('@xyflow/react', () => {
   return {
@@ -43,7 +45,18 @@ vi.mock('@xyflow/react', () => {
     ResizeControlVariant: { Handle: 'handle', Line: 'line' },
     NodeResizeControl: ({ children }: { children: ReactNode }) => <div>{children}</div>,
     useKeyPress: () => false,
-    useReactFlow: () => ({ screenToFlowPosition: (p: { x: number; y: number }) => p }),
+    useReactFlow: () => ({
+      screenToFlowPosition: (p: { x: number; y: number }) => p,
+      getViewport: () => ({ x: 0, y: 0, zoom: viewportState.zoom }),
+      getInternalNode: () => ({ measured: { width: 320, height: 100 } }),
+      setCenter: setCenterMock,
+    }),
+    ViewportPortal: ({ children }: { children: ReactNode }) => (
+      <div data-testid="mock-viewport-portal">{children}</div>
+    ),
+    useViewportStore: (selector: (s: unknown) => unknown) =>
+      selector({ transform: [0, 0, viewportState.zoom], width: 1000, height: 700 }),
+    useInternalNode: () => ({ measured: { width: 320, height: 100 } }),
   }
 })
 
@@ -252,5 +265,115 @@ describe('CanvasWorkspace manipulation [T4.3, FR-CVS-02, FR-CVS-03, FR-CVS-05]',
     })
     expect(onSaveDoc).toHaveBeenCalledTimes(1)
     expect(onSaveDoc.mock.calls[0]![0].elements.e_aaaaaaa1).toMatchObject({ x: 150, y: 210 })
+  })
+})
+
+describe('CanvasWorkspace text edit mode [T4.4, FR-CVS-04, FR-TXT-01]', () => {
+  beforeEach(() => {
+    capturedFlowProps.length = 0
+    viewportState.zoom = 1
+    setCenterMock.mockReset()
+  })
+
+  function doubleClickNode(id: string, type = 'canvasText') {
+    const onNodeDoubleClick = lastFlowProps()['onNodeDoubleClick'] as (...args: unknown[]) => void
+    act(() => {
+      onNodeDoubleClick({}, { id, type })
+    })
+  }
+
+  const workspace = () => screen.getByTestId('canvas-workspace')
+
+  it('double-click mounts exactly one live editor in the viewport portal with the format toolbar', () => {
+    renderWorkspace(twoNoteDoc())
+    expect(document.querySelectorAll('.ProseMirror')).toHaveLength(0)
+
+    doubleClickNode('e_aaaaaaa1')
+    expect(workspace()).toHaveAttribute('data-editing-id', 'e_aaaaaaa1')
+    expect(document.querySelectorAll('.ProseMirror')).toHaveLength(1)
+    expect(screen.getByTestId('mock-viewport-portal')).toContainElement(
+      screen.getByTestId('canvas-editor-e_aaaaaaa1'),
+    )
+    expect(screen.getByTestId('canvas-format-toolbar')).toBeInTheDocument()
+    expect(screen.queryByTestId('canvas-selection-toolbar')).not.toBeInTheDocument()
+    // The node slot keeps an invisible placeholder (handles/drag) and the grip as drag handle.
+    const editingNode = (lastFlowProps()['nodes'] as Array<Record<string, unknown>>).find(
+      (n) => n['id'] === 'e_aaaaaaa1',
+    )!
+    expect(editingNode['dragHandle']).toBe('.knovites-drag-handle')
+    expect(screen.getByTestId('canvas-text-node-e_aaaaaaa1')).toHaveStyle({ visibility: 'hidden' })
+
+    // Switching boxes keeps a single instance.
+    doubleClickNode('e_aaaaaaa2')
+    expect(workspace()).toHaveAttribute('data-editing-id', 'e_aaaaaaa2')
+    expect(document.querySelectorAll('.ProseMirror')).toHaveLength(1)
+  })
+
+  it('while editing, canvas shortcuts are inert even when focus left the editor; Escape exits', () => {
+    renderWorkspace(twoNoteDoc())
+    doubleClickNode('e_aaaaaaa1')
+    act(() => {
+      document.body.focus()
+    })
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    fireEvent.keyDown(document.body, { key: 'd', ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: 'h' })
+    expect(workspace()).toHaveAttribute('data-element-count', '2')
+    expect(workspace()).toHaveAttribute('data-tool', 'select')
+    expect(workspace()).toHaveAttribute('data-editing-id', 'e_aaaaaaa1')
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(workspace()).not.toHaveAttribute('data-editing-id')
+    expect(document.querySelectorAll('.ProseMirror')).toHaveLength(0)
+    expect(workspace()).toHaveAttribute('data-selected-count', '1')
+  })
+
+  it('Enter edits the single selected text box; pointer down outside exits, toolbar does not', () => {
+    renderWorkspace(twoNoteDoc())
+    selectNodes('e_aaaaaaa2')
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(workspace()).toHaveAttribute('data-editing-id', 'e_aaaaaaa2')
+
+    fireEvent.pointerDown(screen.getByTestId('canvas-format-toolbar'))
+    expect(workspace()).toHaveAttribute('data-editing-id', 'e_aaaaaaa2')
+    fireEvent.pointerDown(screen.getByTestId('canvas-editor-e_aaaaaaa2'))
+    expect(workspace()).toHaveAttribute('data-editing-id', 'e_aaaaaaa2')
+
+    fireEvent.pointerDown(screen.getByTestId('outside-input'))
+    expect(workspace()).not.toHaveAttribute('data-editing-id')
+  })
+
+  it('zooms to 0.7 and centers the box only when entering edit below 0.7', () => {
+    renderWorkspace(twoNoteDoc())
+    doubleClickNode('e_aaaaaaa1')
+    expect(setCenterMock).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+
+    viewportState.zoom = 0.4
+    doubleClickNode('e_aaaaaaa1')
+    expect(setCenterMock).toHaveBeenCalledTimes(1)
+    const [cx, cy, options] = setCenterMock.mock.calls[0]!
+    expect(cx).toBe(100 + 320 / 2)
+    expect(cy).toBe(100 + 100 / 2)
+    expect(options).toMatchObject({ zoom: 0.7 })
+  })
+
+  it('read-only never enters edit mode', () => {
+    renderWorkspace(twoNoteDoc(), { readOnly: true })
+    doubleClickNode('e_aaaaaaa1')
+    expect(workspace()).not.toHaveAttribute('data-editing-id')
+    expect(document.querySelectorAll('.ProseMirror')).toHaveLength(0)
+  })
+
+  it('text tool click creates an empty box directly in edit mode', () => {
+    renderWorkspace(twoNoteDoc())
+    fireEvent.click(screen.getByTestId('canvas-tool-text'))
+    const onPaneClick = lastFlowProps()['onPaneClick'] as (event: unknown) => void
+    act(() => {
+      onPaneClick({ clientX: 500, clientY: 400 })
+    })
+    expect(workspace()).toHaveAttribute('data-element-count', '3')
+    expect(workspace().getAttribute('data-editing-id')).toMatch(/^e_[a-z0-9]{8}$/)
+    expect(document.querySelectorAll('.ProseMirror')).toHaveLength(1)
   })
 })

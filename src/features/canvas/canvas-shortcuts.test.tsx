@@ -43,6 +43,12 @@ describe('resolveCanvasShortcut [T4.3, FR-CVS-02, FR-CVS-03]', () => {
     expect(resolveCanvasShortcut(key('i'))).toEqual({ type: 'tool', tool: 'image' })
   })
 
+  it('maps Enter to edit mode, but not Shift/Ctrl+Enter [T4.4, FR-CVS-04]', () => {
+    expect(resolveCanvasShortcut(key('Enter'))).toEqual({ type: 'edit' })
+    expect(resolveCanvasShortcut(key('Enter', { shift: true }))).toBeNull()
+    expect(resolveCanvasShortcut(key('Enter', { ctrl: true }))).toBeNull()
+  })
+
   it('ignores browser shortcuts with modifiers', () => {
     expect(resolveCanvasShortcut(key('t', { ctrl: true }))).toBeNull()
     expect(resolveCanvasShortcut(key('c', { ctrl: true }))).toBeNull()

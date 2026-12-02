@@ -8,16 +8,20 @@ import {
   ReactFlowProvider,
   SelectionMode,
   useReactFlow,
+  ViewportPortal,
   type Edge,
   type NodeChangeset,
+  type NodeMouseHandler,
   type OnNodeDrag,
   type ResizeParams,
   type XYPosition,
 } from '@xyflow/react'
 import { Hand, MousePointer2, Plus, Type } from 'lucide-react'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Editor } from '@tiptap/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTheme } from '@/app/theme-context'
-import type { CanvasJson } from '@/domain/schema'
+import type { CanvasJson, CanvasTextElement, TipTapDoc } from '@/domain/schema'
+import { ActiveTextEditor } from '@/features/canvas/ActiveTextEditor'
 import {
   CanvasInteractionContext,
   type CanvasInteractionApi,
@@ -25,7 +29,10 @@ import {
 import {
   addTextElementToCanvas,
   canvasDocToFlowNodes,
+  decorateFlowNodes,
+  updateTextElementContent,
   type CanvasFlowNode,
+  type NodeSize,
 } from '@/features/canvas/canvas-model'
 import {
   bringElementsForward,
@@ -46,8 +53,9 @@ import {
   type TextResizeMode,
   type TextStylePatch,
 } from '@/features/canvas/canvas-operations'
-import { CanvasImageNode, CanvasTextNode } from '@/features/canvas/CanvasNodes'
+import { CanvasImageNode, CanvasTextNode, CanvasTextSurface } from '@/features/canvas/CanvasNodes'
 import { CanvasSelectionToolbar } from '@/features/canvas/CanvasSelectionToolbar'
+import { FloatingTextToolbar } from '@/features/canvas/TextFormatToolbar'
 import { useCanvasAutosave, type CanvasAutosaveStatus } from '@/features/canvas/useCanvasAutosave'
 import {
   useCanvasShortcuts,
@@ -70,7 +78,7 @@ export interface CanvasWorkspaceProps {
 const EMPTY_EDGES: Edge[] = []
 const EMPTY_SET: ReadonlySet<string> = new Set()
 const EMPTY_POSITIONS: ReadonlyMap<string, XYPosition> = new Map()
-const EMPTY_SIZES: ReadonlyMap<string, { width: number; height: number }> = new Map()
+const EMPTY_SIZES: ReadonlyMap<string, NodeSize> = new Map()
 
 const CANVAS_NODE_TYPES = {
   canvasText: CanvasTextNode,
@@ -80,6 +88,27 @@ const CANVAS_NODE_TYPES = {
 const FIT_VIEW_OPTIONS = {
   padding: 0.2,
   maxZoom: 1,
+}
+
+/** Owner decision 2026-11-27: entering edit below this zoom zooms in to it and centers the box. */
+export const EDIT_MIN_ZOOM = 0.7
+
+/** Elements that do not end the edit session when pressed (`FR-CVS-04` "click outside"). */
+function isInsideEditChrome(target: EventTarget | null, editingId: string): boolean {
+  if (!(target instanceof Element)) return false
+  return (
+    target.closest(
+      `.knovites-editing-layer, [data-testid="canvas-format-toolbar-anchor"], [data-radix-popper-content-wrapper], .react-flow__node[data-id="${editingId}"]`,
+    ) !== null
+  )
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
 }
 
 /** Middle mouse button pans in Select mode; left drag on empty space draws a selection box. */
@@ -133,15 +162,28 @@ function CanvasWorkspaceInner({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(EMPTY_SET)
   const [livePositions, setLivePositions] =
     useState<ReadonlyMap<string, XYPosition>>(EMPTY_POSITIONS)
-  const [liveSizes, setLiveSizes] =
-    useState<ReadonlyMap<string, { width: number; height: number }>>(EMPTY_SIZES)
+  const [liveSizes, setLiveSizes] = useState<ReadonlyMap<string, NodeSize>>(EMPTY_SIZES)
+  const [measured, setMeasured] = useState<ReadonlyMap<string, NodeSize>>(EMPTY_SIZES)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [activeEditor, setActiveEditor] = useState<Editor | null>(null)
   const pasteCountRef = useRef(0)
   const docRef = useRef(doc)
   const selectedRef = useRef(selectedIds)
+  const editingRef = useRef<string | null>(null)
+
+  // The edit session ends by itself when its element disappears (delete, undo, remote change).
+  const editingElement: CanvasTextElement | null = useMemo(() => {
+    if (readOnly || editingId === null) return null
+    const el = doc.elements[editingId]
+    return el?.type === 'text' ? el : null
+  }, [doc, editingId, readOnly])
+  const activeEditingId = editingElement ? editingId : null
+
   useLayoutEffect(() => {
     docRef.current = doc
     selectedRef.current = selectedIds
-  }, [doc, selectedIds])
+    editingRef.current = activeEditingId
+  }, [doc, selectedIds, activeEditingId])
 
   const baseNodes = useMemo(() => canvasDocToFlowNodes(doc), [doc])
 
@@ -157,24 +199,17 @@ function CanvasWorkspaceInner({
     return stale ? new Set([...selectedIds].filter((id) => id in doc.elements)) : selectedIds
   }, [doc, selectedIds])
 
-  const nodes = useMemo<CanvasFlowNode[]>(() => {
-    return baseNodes.map((node) => {
-      const selected = effectiveSelected.has(node.id)
-      const position = livePositions.get(node.id)
-      const size = liveSizes.get(node.id)
-      if (!selected && !position && !size) return node
-      return {
-        ...node,
-        selected,
-        position: position ?? node.position,
-        style: size
-          ? node.type === 'canvasImage'
-            ? { width: size.width, height: size.height }
-            : { width: size.width }
-          : node.style,
-      } as CanvasFlowNode
-    })
-  }, [baseNodes, effectiveSelected, livePositions, liveSizes])
+  const nodes = useMemo<CanvasFlowNode[]>(
+    () =>
+      decorateFlowNodes(baseNodes, {
+        selected: effectiveSelected,
+        positions: livePositions,
+        sizes: liveSizes,
+        measured,
+        editingId: activeEditingId,
+      }),
+    [activeEditingId, baseNodes, effectiveSelected, livePositions, liveSizes, measured],
+  )
 
   /** Single entry point for document edits (later wrapped by canvas undo/redo, `T4.7`). */
   const applyEdit = useCallback(
@@ -189,7 +224,8 @@ function CanvasWorkspaceInner({
     (changes: NodeChangeset<CanvasFlowNode>) => {
       const selectChanges: Array<{ id: string; selected: boolean }> = []
       const positions: Array<[string, XYPosition]> = []
-      const sizes: Array<[string, { width: number; height: number }]> = []
+      const sizes: Array<[string, NodeSize]> = []
+      const measures: Array<[string, NodeSize]> = []
       for (const change of changes.toArray()) {
         if (change.type === 'select') {
           selectChanges.push({ id: change.id, selected: change.selected })
@@ -200,13 +236,12 @@ function CanvasWorkspaceInner({
           !readOnly
         ) {
           positions.push([change.id, change.position])
-        } else if (
-          change.type === 'dimensions' &&
-          change.resizing &&
-          change.dimensions &&
-          !readOnly
-        ) {
-          sizes.push([change.id, change.dimensions])
+        } else if (change.type === 'dimensions' && change.dimensions) {
+          if (change.resizing) {
+            if (!readOnly) sizes.push([change.id, change.dimensions])
+          } else {
+            measures.push([change.id, change.dimensions])
+          }
         }
       }
       if (selectChanges.length > 0) {
@@ -224,6 +259,18 @@ function CanvasWorkspaceInner({
       }
       if (sizes.length > 0) {
         setLiveSizes((prev) => new Map([...prev, ...sizes]))
+      }
+      if (measures.length > 0) {
+        setMeasured((prev) => {
+          let next: Map<string, NodeSize> | null = null
+          for (const [id, size] of measures) {
+            const old = prev.get(id)
+            if (old && old.width === size.width && old.height === size.height) continue
+            next ??= new Map(prev)
+            next.set(id, size)
+          }
+          return next ?? prev
+        })
       }
     },
     [readOnly],
@@ -263,21 +310,75 @@ function CanvasWorkspaceInner({
     setSelectedIds(new Set(ids))
   }, [])
 
+  const exitEdit = useCallback(() => {
+    setEditingId(null)
+  }, [])
+
+  /** Enters text edit mode (`FR-CVS-04`); zooms in to `EDIT_MIN_ZOOM` when the view is smaller. */
+  const enterEdit = useCallback(
+    (id: string, element?: CanvasTextElement) => {
+      if (readOnly) return
+      const el = element ?? docRef.current.elements[id]
+      if (!el || el.type !== 'text') return
+      setSelectedIds(new Set([id]))
+      setTool('select')
+      setEditingId(id)
+      const { zoom } = reactFlow.getViewport()
+      if (zoom < EDIT_MIN_ZOOM) {
+        const scale = el.textScale ?? 1
+        const height = reactFlow.getInternalNode(id)?.measured.height ?? 0
+        void reactFlow.setCenter(el.x + (el.w * scale) / 2, el.y + height / 2, {
+          zoom: EDIT_MIN_ZOOM,
+          duration: prefersReducedMotion() ? 0 : 200,
+        })
+      }
+    },
+    [reactFlow, readOnly],
+  )
+
+  const handleEditorContent = useCallback(
+    (content: TipTapDoc) => {
+      const id = editingRef.current
+      if (id === null) return
+      applyEdit((prev) => updateTextElementContent(prev, id, content))
+    },
+    [applyEdit],
+  )
+
+  // Click outside the edited box (and its toolbar/popovers) ends the session.
+  useEffect(() => {
+    if (activeEditingId === null) return
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!isInsideEditChrome(event.target, activeEditingId)) exitEdit()
+    }
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true)
+  }, [activeEditingId, exitEdit])
+
+  const handleNodeDoubleClick = useCallback<NodeMouseHandler<CanvasFlowNode>>(
+    (_event, node) => {
+      if (node.type === 'canvasText' && tool === 'select') enterEdit(node.id)
+    },
+    [enterEdit, tool],
+  )
+
   const createTextAt = useCallback(
     (position: XYPosition) => {
-      let createdId: string | null = null
+      let created: { id: string; element: CanvasTextElement } | null = null
       applyEdit((prev) => {
         const result = addTextElementToCanvas(prev, {
           x: position.x,
           y: position.y,
           text: '',
         })
-        createdId = result.elementId
+        const element = result.doc.elements[result.elementId]
+        if (element?.type === 'text') created = { id: result.elementId, element }
         return result.doc
       })
-      if (createdId !== null) selectOnly([createdId])
+      const made = created as { id: string; element: CanvasTextElement } | null
+      if (made) enterEdit(made.id, made.element)
     },
-    [applyEdit, selectOnly],
+    [applyEdit, enterEdit],
   )
 
   const handleAddTextBox = useCallback(() => {
@@ -339,7 +440,20 @@ function CanvasWorkspaceInner({
   const handleShortcut = useCallback(
     (action: CanvasShortcutAction): boolean => {
       const ids = [...selectedRef.current]
+      if (editingRef.current !== null) {
+        // Focus left the editor (e.g. after a toolbar click): only Escape acts, ending the session.
+        if (action.type !== 'escape') return false
+        exitEdit()
+        return true
+      }
       switch (action.type) {
+        case 'edit': {
+          if (ids.length !== 1) return false
+          const el = docRef.current.elements[ids[0]!]
+          if (el?.type !== 'text') return false
+          enterEdit(ids[0]!, el)
+          return true
+        }
         case 'delete':
           return deleteSelected()
         case 'duplicate':
@@ -368,7 +482,7 @@ function CanvasWorkspaceInner({
           return true
       }
     },
-    [applyEdit, deleteSelected, duplicateSelected],
+    [applyEdit, deleteSelected, duplicateSelected, enterEdit, exitEdit],
   )
 
   useCanvasShortcuts(!readOnly, {
@@ -426,6 +540,7 @@ function CanvasWorkspaceInner({
         data-element-count={nodes.length}
         data-tool={tool}
         data-selected-count={selectedList.length}
+        data-editing-id={activeEditingId ?? undefined}
         className="relative flex min-h-[460px] flex-1 flex-col bg-background"
       >
         {!readOnly && !isEmpty ? (
@@ -472,7 +587,7 @@ function CanvasWorkspaceInner({
           </div>
         ) : null}
 
-        {!readOnly ? (
+        {!readOnly && activeEditingId === null ? (
           <CanvasSelectionToolbar
             selected={selectedElements}
             onStyle={handleStyle}
@@ -497,6 +612,7 @@ function CanvasWorkspaceInner({
             nodeTypes={CANVAS_NODE_TYPES}
             onNodesChange={handleNodesChange}
             onNodeDragStop={handleNodeDragStop}
+            onNodeDoubleClick={handleNodeDoubleClick}
             onPaneClick={handlePaneClick}
             onlyRenderVisibleElements={true}
             nodesDraggable={!readOnly && !handMode}
@@ -526,7 +642,44 @@ function CanvasWorkspaceInner({
               bgColor="var(--bg)"
             />
             <Controls showInteractive={false} />
+            {editingElement && activeEditingId ? (
+              <ViewportPortal>
+                <div
+                  data-testid="canvas-editing-layer"
+                  className="knovites-editing-layer nodrag nopan nowheel"
+                  style={{
+                    transform: `translate(${livePositions.get(activeEditingId)?.x ?? editingElement.x}px, ${livePositions.get(activeEditingId)?.y ?? editingElement.y}px)`,
+                    zIndex: 1000,
+                  }}
+                >
+                  <CanvasTextSurface
+                    elementId={activeEditingId}
+                    element={editingElement}
+                    mode="editing"
+                    body={
+                      <ActiveTextEditor
+                        key={activeEditingId}
+                        elementId={activeEditingId}
+                        initialDoc={editingElement.content}
+                        onChange={handleEditorContent}
+                        onExit={exitEdit}
+                        onEditorChange={setActiveEditor}
+                      />
+                    }
+                  />
+                </div>
+              </ViewportPortal>
+            ) : null}
           </ReactFlow>
+          {editingElement && activeEditingId && activeEditor ? (
+            <FloatingTextToolbar
+              elementId={activeEditingId}
+              editor={activeEditor}
+              textScale={editingElement.textScale ?? 1}
+              position={livePositions.get(activeEditingId) ?? editingElement}
+              visualWidth={editingElement.w * (editingElement.textScale ?? 1)}
+            />
+          ) : null}
         </div>
 
         {isEmpty ? (

@@ -1,6 +1,14 @@
 import { useKeyPress, type NodeProps, type ResizeParams } from '@xyflow/react'
-import { Image as ImageIcon } from 'lucide-react'
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { GripHorizontal, Image as ImageIcon } from 'lucide-react'
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import type { CanvasImageElement, CanvasTextElement } from '@/domain/schema'
 import { useCanvasInteraction } from '@/features/canvas/canvas-interaction-context'
 import {
@@ -24,6 +32,13 @@ export interface CanvasTextSurfaceProps {
   /** Live resize preview (logical width / scale) while a handle is dragged (`T4.3`). */
   readonly previewWidth?: number
   readonly previewScale?: number
+  /**
+   * `static` (default) renders the cached static content; `editing` renders `body` (the live editor)
+   * with `canvas-editing-*` test ids; `placeholder` keeps the node's box measured but invisible while
+   * the editor lives in the viewport portal.
+   */
+  readonly mode?: 'static' | 'editing' | 'placeholder'
+  readonly body?: ReactNode
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -35,7 +50,10 @@ export function CanvasTextSurface({
   element,
   previewWidth,
   previewScale,
+  mode = 'static',
+  body,
 }: CanvasTextSurfaceProps) {
+  const prefix = mode === 'editing' ? 'canvas-editing' : 'canvas'
   const frameNone = isFrameNoneStyle(element.style)
   const isEmpty = useMemo(() => isTipTapDocEmpty(element.content), [element.content])
   const storedScale =
@@ -80,12 +98,15 @@ export function CanvasTextSurface({
 
   return (
     <div
-      data-testid={`canvas-text-node-${elementId}`}
+      data-testid={`${prefix}-text-node-${elementId}`}
       data-element-type="text"
       data-text-scale={scale}
       ref={outerRef}
       className="relative"
-      style={{ width: `${visualWidth}px` }}
+      style={{
+        width: `${visualWidth}px`,
+        ...(mode === 'placeholder' ? { visibility: 'hidden' } : {}),
+      }}
     >
       <div
         ref={innerRef}
@@ -100,11 +121,12 @@ export function CanvasTextSurface({
         }}
       >
         <div
-          data-testid={`canvas-card-surface-${elementId}`}
+          data-testid={`${prefix}-card-surface-${elementId}`}
           data-frame-mode={frameNone ? 'none' : 'card'}
           data-bg-token={element.style.bg}
           data-border-token={element.style.border}
-          data-empty={isEmpty ? 'true' : 'false'}
+          data-empty={isEmpty && mode !== 'editing' ? 'true' : 'false'}
+          data-editing={mode === 'editing' ? 'true' : undefined}
           onWheelCapture={handleWheelCapture}
           className={`knovites-canvas-card rounded-xl border p-3.5 ${frameNone ? '' : 'shadow-sm'}`}
           style={{
@@ -113,7 +135,9 @@ export function CanvasTextSurface({
           }}
         >
           <div className="knovites-canvas-richtext">
-            {isEmpty ? (
+            {mode === 'editing' ? (
+              body
+            ) : isEmpty ? (
               <p className="italic text-muted-foreground opacity-70">
                 {en.canvas.emptyNotePlaceholder}
               </p>
@@ -163,7 +187,17 @@ export const CanvasTextNode = memo(function CanvasTextNode({
 
   return (
     <>
-      {selected && !readOnly ? (
+      {!readOnly ? (
+        <div
+          data-testid={`canvas-drag-grip-${elementId}`}
+          aria-hidden="true"
+          className="knovites-drag-handle"
+          data-visible={selected || data.isEditing ? 'true' : undefined}
+        >
+          <GripHorizontal className="size-3.5" />
+        </div>
+      ) : null}
+      {selected && !readOnly && !data.isEditing ? (
         <TextResizeHandles
           nodeId={elementId}
           logicalWidth={element.w}
@@ -176,6 +210,7 @@ export const CanvasTextNode = memo(function CanvasTextNode({
         element={element}
         previewWidth={previewWidth}
         previewScale={previewScale}
+        mode={data.isEditing ? 'placeholder' : 'static'}
       />
     </>
   )
