@@ -11,3 +11,7 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/visitor-keys@8.73.0'
   - lucide-react@1.74.0
   - typescript-eslint@8.73.0
+
+# Security: GHSA-ghv9-86vm-4v8m (cross-spawn < 7.1.0, dev-only via eslint). See docs/open-questions.md.
+overrides:
+  'cross-spawn@<7.1.0': '^7.1.2'

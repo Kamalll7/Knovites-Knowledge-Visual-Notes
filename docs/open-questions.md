@@ -67,6 +67,23 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-02 — Detail implementasi manipulasi kanvas (`T4.3`)
+- Task: T4.3 / FR-CVS-02, FR-CVS-03, FR-CVS-05
+- Masalah atau ambiguitas:
+  1. Prompt task meminta z-order dinormalisasi ke `1..N`, tetapi `data-format.md` §5.4 menetapkan `z` sebagai *fractional index* (string). Normalisasi penuh juga menulis ulang `z` setiap elemen (diff Git besar, melawan merge per elemen).
+  2. Prompt menyebut offset duplikat `(24, 24)` dan "ULID baru"; `spec-canvas.md` FR-CVS-03 menyebut offset **20 px**, dan ID elemen di `data-format.md` §5.4 adalah `e_` + 8 karakter `[a-z0-9]`.
+  3. `@xyflow/react@13.0.2`: `onNodesChange` menerima `NodeChangeset` (pakai `.toArray()`), bukan array; node yang ter-fokus **terpilih** saat `Escape` ditekan (`elementSelectionKeys` mencakup `Escape`).
+  4. `transform: scale(textScale)` tidak memengaruhi tinggi layout, sehingga handle bawah kartu ber-skala salah posisi.
+  5. Advisory baru `GHSA-ghv9-86vm-4v8m` (`cross-spawn >=7.0.0 <7.1.0`, *critical*, injeksi perintah di Windows) membuat langkah audit CI gagal pada 2026-12-02. Paket hanya transitif **dev-only** (ESLint); `pnpm audit --prod` bersih.
+- Keputusan sementara (opsi paling sederhana):
+  1. Ikuti `data-format.md`: hanya elemen yang dipindah yang menerima key fractional baru di antara tetangga tetapnya; normalisasi penuh deterministik hanya sebagai fallback bila file eksternal punya key duplikat/tidak valid.
+  2. Ikuti PRD: offset 20 px (tempel ke-n = `20 × n`), ID `e_xxxxxxxx` via `generateCanvasElementId`.
+  3. Handler `Escape` kanvas selalu mengonsumsi event (fase *capture*) agar React Flow tidak memilih node yang ter-fokus.
+  4. Tinggi kotak luar disetel dari `offsetHeight × textScale` via `ResizeObserver` hanya saat `textScale !== 1` (pola S2b).
+  5. `overrides: { 'cross-spawn@<7.1.0': '^7.1.2' }` di `pnpm-workspace.yaml` (rilis patch MIT, bukan dependency baru).
+  6. Salin-tempel aset gambar antar-node: payload clipboard membawa `sourceNodeId` + path aset (`pasteCanvasElements` mengembalikan daftar `assets`); penyalinan blob dilakukan di pipeline gambar `T4.8`.
+- Perlu keputusan pemilik: tidak (mengikuti PRD/data-format; dicatat untuk review)
+
 ### 2026-11-18 — Penyimpanan tema di `localStorage` (`knovites.theme`)
 - Task: T0.4 / FR-LOC-02 (§6.10), FR-SET-01 (§6.14)
 - Masalah atau ambiguitas: `spec-storage-sync.md` §6.10 (FR-LOC-02) menyebut reload memulihkan tema dengan IndexedDB sebagai penyimpanan lokal utama, sedangkan Dexie (M2) belum dibangun di T0.4 dan pembacaan IndexedDB bersifat asinkron.
