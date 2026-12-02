@@ -12,6 +12,11 @@ import {
   type CanvasTextElement,
 } from '@/domain/schema'
 import { generateCanvasElementId } from '@/features/canvas/canvas-model'
+import {
+  isMarkOnWholeDoc,
+  setMarkOnWholeDoc,
+  type WholeBoxMark,
+} from '@/features/canvas/rich-text-ops'
 
 /**
  * Pure, immutable canvas manipulation helpers (`T4.3`, `FR-CVS-03`, `FR-CVS-05`).
@@ -541,6 +546,32 @@ export function updateTextElementStyle(
     if (bg === el.style.bg && border === el.style.border) continue
     next ??= { ...doc.elements }
     next[id] = { ...el, style: { bg, border }, updatedAt: now }
+  }
+  return next ? withElements(next) : doc
+}
+
+/**
+ * Applies a mark to the whole content of every selected text box (`FR-TXT-05`): removed everywhere
+ * when all selected boxes already have it, otherwise added everywhere. Images are ignored.
+ */
+export function toggleTextElementsMark(
+  doc: CanvasJson,
+  ids: ReadonlyArray<string>,
+  mark: WholeBoxMark,
+  now: string = nowIso(),
+): CanvasJson {
+  const targets = ids.flatMap((id) => {
+    const el = doc.elements[id]
+    return el?.type === 'text' ? [[id, el] as const] : []
+  })
+  if (targets.length === 0) return doc
+  const on = !targets.every(([, el]) => isMarkOnWholeDoc(el.content, mark))
+  let next: Record<string, CanvasElement> | null = null
+  for (const [id, el] of targets) {
+    const content = setMarkOnWholeDoc(el.content, mark, on)
+    if (content === el.content) continue
+    next ??= { ...doc.elements }
+    next[id] = { ...el, content, updatedAt: now }
   }
   return next ? withElements(next) : doc
 }

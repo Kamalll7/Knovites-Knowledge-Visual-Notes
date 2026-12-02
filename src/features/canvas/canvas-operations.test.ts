@@ -5,6 +5,7 @@ import {
   type CanvasImageElement,
   type CanvasJson,
   type CanvasTextElement,
+  type TipTapDoc,
 } from '@/domain/schema'
 import { createPlainTextDoc } from '@/features/canvas/canvas-model'
 import {
@@ -26,6 +27,7 @@ import {
   serializeCanvasClipboard,
   setTextElementScale,
   sortedElementIdsByZ,
+  toggleTextElementsMark,
   updateTextElementStyle,
 } from '@/features/canvas/canvas-operations'
 
@@ -426,5 +428,54 @@ describe('canvas-operations: text card style [T4.3, FR-CVS-05]', () => {
       LATER,
     )
     expect(next).toBe(doc)
+  })
+})
+
+describe('toggleTextElementsMark (FR-TXT-05) [T4.5]', () => {
+  function boldDoc(value: string, bold: boolean): TipTapDoc {
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: value, ...(bold ? { marks: [{ type: 'bold' }] } : {}) }],
+        },
+      ],
+    }
+  }
+
+  function docWith(aBold: boolean, bBold: boolean): CanvasJson {
+    const base = makeDoc()
+    return {
+      ...base,
+      elements: {
+        ...base.elements,
+        e_aaaaaaa1: text('a0', { content: boldDoc('a', aBold), updatedAt: LATER }),
+        e_aaaaaaa2: text('a1', { content: boldDoc('b', bBold), updatedAt: LATER }),
+      },
+    }
+  }
+
+  const isBold = (doc: CanvasJson, id: string) =>
+    JSON.stringify((doc.elements[id] as CanvasTextElement).content).includes('"bold"')
+
+  it('adds the mark to every selected box unless all of them already have it', () => {
+    const ids = ['e_aaaaaaa1', 'e_aaaaaaa2', 'e_aaaaaaa3']
+    const mixed = toggleTextElementsMark(docWith(true, false), ids, 'bold', NOW)
+    expect(isBold(mixed, 'e_aaaaaaa1')).toBe(true)
+    expect(isBold(mixed, 'e_aaaaaaa2')).toBe(true)
+    // Unchanged box keeps its timestamp; the image is untouched.
+    expect(mixed.elements.e_aaaaaaa1!.updatedAt).toBe(LATER)
+    expect(mixed.elements.e_aaaaaaa2!.updatedAt).toBe(NOW)
+    expect(mixed.elements.e_aaaaaaa3).toEqual(makeDoc().elements.e_aaaaaaa3)
+
+    const cleared = toggleTextElementsMark(mixed, ids, 'bold', NOW)
+    expect(isBold(cleared, 'e_aaaaaaa1')).toBe(false)
+    expect(isBold(cleared, 'e_aaaaaaa2')).toBe(false)
+  })
+
+  it('ignores images and unknown ids, and is a no-op without text targets', () => {
+    const doc = docWith(false, false)
+    expect(toggleTextElementsMark(doc, ['e_missing1', 'e_aaaaaaa3'], 'italic', NOW)).toBe(doc)
   })
 })
