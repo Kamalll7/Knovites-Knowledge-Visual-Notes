@@ -67,6 +67,24 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-02 — Mode edit teks: dependency font/lowlight tertunda & detail implementasi (`T4.4`)
+- Task: T4.4 / FR-CVS-04, FR-TXT-01, FR-TXT-04, FR-TXT-06, FR-TXT-08
+- Masalah atau ambiguitas:
+  1. **Dependency baru belum terpasang.** Font self-hosted (`@fontsource-variable/lora`, `jetbrains-mono`, `caveat`, `space-grotesk`, `source-serif-4`, semua `5.3.x`, lisensi OFL-1.1) dan highlight blok kode (`@tiptap/extension-code-block-lowlight@3.34.0` MIT + `lowlight@3.3.0` MIT, untuk T4.5) butuh ADR + persetujuan; pemasangan via `pnpm add` ditolak oleh pengaman izin sesi agen pada 2026-12-02. Inter juga belum self-hosted (aplikasi memakai *stack* sistem).
+  2. FR-TXT-01 menyebut "Inter, Lora, JetBrains Mono, Caveat, ditambah dua lagi" tanpa menamai dua font terakhir.
+  3. `@xyflow/react@13.0.2` membangun ulang *internal node* setiap kali objek node pengguna berganti dan menyalin `measured` **dari objek pengguna** (`adoptUserNodes`). Node tanpa `measured` disembunyikan/di-mount ulang satu frame → klik ganda tepat setelah seleksi jatuh ke pane dan membuat kotak baru (terukur di e2e: `elementFromPoint` = `.react-flow__pane` pada rAF setelah klik).
+  4. `editor.commands.focus('end')` TipTap 3.34 menaruh caret secara sinkron tetapi memfokuskan view lewat `requestAnimationFrame`; ketikan pertama setelah membuat kotak (tool T) sempat jatuh ke pintasan kanvas (`h` → tool Hand).
+  5. Resize kotak selama mode edit (spike S2 mempertahankan handle di slot node) memerlukan sinkronisasi pratinjau ukuran ke editor di `ViewportPortal`.
+  6. FR-TXT-05 (format seluruh kotak saat terseleksi tanpa mode edit) dan pemilihan bahasa blok kode (FR-TXT-01) tidak tercantum di cakupan T4.4 `plan.md`.
+- Keputusan sementara (opsi paling sederhana):
+  1. `canvas-fonts.ts` menyimpan nilai `font-family` final (mis. `'Lora Variable', Lora, Georgia, serif`) sehingga begitu paket `@fontsource-variable/*` disetujui dan di-import, dokumen lama otomatis memakai font self-hosted tanpa migrasi. Sampai saat itu tampilan jatuh ke font cadangan platform. ADR ditulis bersama pemasangan paket.
+  2. Dua font tambahan: **Space Grotesk** (sans geometris) dan **Source Serif 4** (serif bacaan), keduanya OFL. Inter = default → atribut dihapus (tidak disimpan).
+  3. `decorateFlowNodes` meneruskan `measured` hasil `dimensions` change React Flow dan menyimpan referensi objek node per elemen (WeakMap per elemen imutabel), sehingga node yang tidak berubah tidak di-adopsi/diukur ulang (juga menurunkan biaya per ketikan untuk FR-CVS-08).
+  4. Setelah `focus('end')`, `editor.view.focus()` dipanggil sinkron (API ProseMirror).
+  5. Handle resize disembunyikan selama mode edit; gagang atas tetap aktif (drag sambil edit). Resize dilakukan setelah keluar edit (`Esc`).
+  6. FR-TXT-05 dan pemilih bahasa blok kode dikerjakan bersama T4.5 (input rules/blok kode); `Enter` pada satu kotak teks terseleksi = masuk mode edit (setara klik ganda, untuk keyboard). Tombol "Add text" tetap hanya memilih kotak baru (teks bawaan), sedangkan tool T / klik ganda di kanvas kosong langsung masuk edit.
+- Perlu keputusan pemilik: **ya** untuk butir 1 (setujui 5 paket font + 2 paket lowlight, atau tetap tanpa font self-hosted) dan butir 2 (dua font tambahan).
+
 ### 2026-12-02 — Detail implementasi manipulasi kanvas (`T4.3`)
 - Task: T4.3 / FR-CVS-02, FR-CVS-03, FR-CVS-05
 - Masalah atau ambiguitas:
