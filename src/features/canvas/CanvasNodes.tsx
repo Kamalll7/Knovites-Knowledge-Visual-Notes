@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { CanvasImageElement, CanvasTextElement } from '@/domain/schema'
+import { useCanvasAsset } from '@/features/canvas/canvas-assets'
 import { useCanvasInteraction } from '@/features/canvas/canvas-interaction-context'
 import {
   isTipTapDocEmpty,
@@ -222,21 +223,61 @@ export interface CanvasImageSurfaceProps {
 }
 
 export function CanvasImageSurface({ elementId, element }: CanvasImageSurfaceProps) {
-  const filename = element.asset.split('/').pop() ?? element.asset
+  const { state, retry, markBroken } = useCanvasAsset(element.asset)
+  const status = state.status === 'idle' ? 'loading' : state.status
 
+  if (state.status === 'ready') {
+    return (
+      <div
+        data-testid={`canvas-image-node-${elementId}`}
+        data-element-type="image"
+        data-asset-status="ready"
+        className="knovites-canvas-image h-full w-full overflow-hidden rounded-lg"
+      >
+        <img
+          src={state.url}
+          alt={element.alt ?? ''}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={markBroken}
+          className="pointer-events-none block h-full w-full object-fill select-none"
+        />
+      </div>
+    )
+  }
+
+  const filename = element.asset.split('/').pop() ?? element.asset
+  const failed = status === 'missing' || status === 'error'
   return (
     <div
       data-testid={`canvas-image-node-${elementId}`}
       data-element-type="image"
+      data-asset-status={status}
       className="knovites-canvas-image flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/85 p-4 text-center shadow-sm"
     >
       <ImageIcon className="size-6 text-muted-foreground" aria-hidden="true" />
       <p className="mt-2 max-w-full truncate text-xs font-medium text-foreground">
-        {element.alt || en.canvas.imagePlaceholderTitle}
+        {failed ? en.canvas.image.missing : element.alt || en.canvas.image.loading}
       </p>
       <p className="mt-0.5 max-w-full truncate font-mono text-[11px] text-muted-foreground">
         {filename} · {element.nw} × {element.nh}
       </p>
+      {failed ? (
+        <button
+          type="button"
+          data-testid={`canvas-image-retry-${elementId}`}
+          aria-label={en.canvas.image.retryLabel}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            retry()
+          }}
+          className="nodrag nopan mt-2 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {en.canvas.image.retry}
+        </button>
+      ) : null}
     </div>
   )
 }
