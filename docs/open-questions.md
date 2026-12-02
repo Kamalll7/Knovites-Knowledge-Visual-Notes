@@ -67,6 +67,18 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-02 — Undo/redo kanvas: granularitas langkah dan batas riwayat (`T4.7`)
+- Task: T4.7 / FR-CVS-06
+- Masalah atau ambiguitas: FR-CVS-06 tidak merinci (1) granularitas nudge panah dan tempel, (2) urutan langkah saat kotak baru dibuat lalu langsung diketik, (3) perilaku `Ctrl+Z` ketika fokus sudah keluar dari editor tetapi mode edit masih aktif, (4) cakupan riwayat antar node.
+- Keputusan sementara (opsi paling sederhana):
+  1. Satu pemanggilan edit = satu langkah: satu gestur drag/resize (commit di akhir gestur), satu ubah gaya/urutan, satu tempel/duplikat/hapus, **satu tekan panah** (nudge tidak digabung).
+  2. Riwayat berbasis *snapshot* dokumen (dokumen imutabel dengan *structural sharing*, jadi murah); maksimum 100 langkah undo dan 100 redo; langkah baru membuang cabang redo; tidak dipersist.
+  3. Sesi edit teks dicatat sebagai satu langkah saat keluar (bila mengubah sesuatu); sesi tanpa perubahan tidak dicatat. Membuat kotak dengan alat Teks lalu mengetik = dua langkah (buat, lalu isi). Edit kanvas di tengah sesi (mis. drag lewat grip) menutup ketikan sejauh ini sebagai langkah tersendiri.
+  4. Selama mode edit aktif, `Ctrl/Cmd+Z` dan `Ctrl/Cmd+Shift+Z` milik ProseMirror; pintasan kanvas tidak bereaksi (konsisten dengan T4.4: hanya Escape yang aktif).
+  5. Riwayat per node: `CanvasWorkspace` di-*mount* ulang per node (`key={nodeId}`), sehingga pindah node mengosongkan riwayat. Read-only tidak pernah undo.
+  6. Tidak ada tombol undo/redo di UI (PRD hanya menyebut pintasan).
+- Perlu keputusan pemilik: tidak (bisa diubah bila pemilik ingin nudge digabung per *burst* atau tombol UI).
+
 ### 2026-12-02 — Rich text: highlight tertunda, paritas piksel, dan format seluruh kotak (`T4.5`)
 - Task: T4.5 / FR-TXT-02, FR-TXT-03, FR-TXT-05, FR-TXT-06, FR-TXT-08
 - Masalah atau ambiguitas:
