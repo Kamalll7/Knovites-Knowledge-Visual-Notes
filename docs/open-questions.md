@@ -67,6 +67,20 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-02 — Pipeline gambar: penempatan, kompresi, dan penyimpanan blob (`T4.8`)
+- Task: T4.8 / FR-IMG-01, FR-IMG-02, FR-IMG-03, FR-IMG-04, FR-IMG-05
+- Masalah atau ambiguitas: FR-IMG tidak merinci (1) titik penempatan untuk picker/tombol `I`, (2) arti "bertingkat" untuk gambar berbeda ukuran, (3) perlakuan hasil resize yang lebih besar dari file asli, (4) worker vs thread utama, (5) format byte di tabel `assets`, (6) apa yang terjadi bila aset sumber hilang saat tempel antar-node.
+- Keputusan sementara (opsi paling sederhana):
+  1. Picker (tombol Image di toolbar, tombol `I`, atau "Add image" di kanvas kosong) menaruh gambar di tengah viewport. Paste menaruhnya di posisi kursor (tengah viewport bila kursor di luar kanvas). Paste saat mengedit teks membuat **elemen terpisah** 24 px di kanan kotak yang diedit, dengan pojok kiri-atas sejajar; mode edit tetap aktif.
+  2. Beberapa file (drop/picker/paste): gambar pertama berpusat di titik tujuan, pojok kiri-atas gambar berikutnya bergeser 24 px ke kanan-bawah. Satu impor = satu langkah undo.
+  3. Gambar yang **perlu** diperkecil (sisi terpanjang > 1920 px) selalu memakai hasil resize. "Hasil kompresi hanya bila lebih kecil" berlaku saat tidak perlu resize; bila tidak lebih kecil, byte asli dipakai apa adanya. Tanpa encoder WebP, resize memakai format asal. GIF tidak pernah di-decode/di-encode (ukuran dari header).
+  4. Pipeline berjalan di thread utama dengan `OffscreenCanvas` (fallback `<canvas>`), yaitu opsi "OffscreenCanvas bila tersedia" di FR-IMG-03; tanpa worker (tidak ada dependency baru). Bisa dipindah ke worker bila profil M4 (T4.9) menunjukkan jank.
+  5. Tabel `assets` menyimpan byte sebagai `Uint8Array` (tipe yang sudah diizinkan `StoredAssetRecord.blob`; skema Dexie tidak berubah). Alasannya: Dexie melarang menunggu promise non-IDB di dalam transaksi, dan byte portabel lintas implementasi IndexedDB. `loadAssetBlob` mengembalikan `Blob` dengan MIME sesuai ekstensi. Aset yang sudah ada (path berbasis hash sama) tidak ditimpa, sehingga status sync-nya tetap.
+  6. Tempel antar-node menyalin blob aset sebelum elemen muncul; bila sumber hilang, elemen tetap ditempel (placeholder + Retry) dan pengguna mendapat peringatan.
+  7. Render: object URL dibuat sekali per aset per halaman dan dicabut saat halaman ditutup; culling membuat gambar baru dimuat saat masuk viewport (`<img loading="lazy">`). Gagal dimuat atau gagal di-decode → placeholder "Image unavailable" + Retry.
+  8. FR-IMG-05 "ambil dari GitHub sesuai kebutuhan" berlaku saat pull (M6); di M4 aset hanya lokal.
+- Perlu keputusan pemilik: tidak (bisa diubah bila pemilik ingin penempatan lain atau worker).
+
 ### 2026-12-02 — Undo/redo kanvas: granularitas langkah dan batas riwayat (`T4.7`)
 - Task: T4.7 / FR-CVS-06
 - Masalah atau ambiguitas: FR-CVS-06 tidak merinci (1) granularitas nudge panah dan tempel, (2) urutan langkah saat kotak baru dibuat lalu langsung diketik, (3) perilaku `Ctrl+Z` ketika fokus sudah keluar dari editor tetapi mode edit masih aktif, (4) cakupan riwayat antar node.
