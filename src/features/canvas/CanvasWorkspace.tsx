@@ -23,6 +23,13 @@ import { useTheme } from '@/app/theme-context'
 import type { CanvasJson, CanvasTextElement, TipTapDoc } from '@/domain/schema'
 import { ActiveTextEditor } from '@/features/canvas/ActiveTextEditor'
 import {
+  EMPTY_CANVAS_HISTORY,
+  pushCanvasHistory,
+  redoCanvasHistory,
+  undoCanvasHistory,
+  type CanvasHistory,
+} from '@/features/canvas/canvas-history'
+import {
   CanvasInteractionContext,
   type CanvasInteractionApi,
 } from '@/features/canvas/canvas-interaction-context'
@@ -212,11 +219,74 @@ function CanvasWorkspaceInner({
     [activeEditingId, baseNodes, effectiveSelected, livePositions, liveSizes, measured],
   )
 
-  /** Single entry point for document edits (later wrapped by canvas undo/redo, `T4.7`). */
+  /**
+   * Canvas undo/redo (`FR-CVS-06`): in-memory snapshots, never persisted. One call to `applyEdit`
+   * is one step (a gesture commits once at its end); an edit session is recorded as one step when
+   * it ends, while ProseMirror owns undo inside the editor.
+   */
+  const historyRef = useRef<CanvasHistory>(EMPTY_CANVAS_HISTORY)
+  const sessionStartRef = useRef<CanvasJson | null>(null)
+
+  const pushStep = useCallback((before: CanvasJson) => {
+    historyRef.current = pushCanvasHistory(historyRef.current, before)
+  }, [])
+
+  /** Records the running edit session (if it changed anything) as one step. */
+  const commitSession = useCallback(
+    (current: CanvasJson) => {
+      const start = sessionStartRef.current
+      if (start !== null && start !== current) pushStep(start)
+    },
+    [pushStep],
+  )
+
+  /** Single entry point for document edits; `record: false` is only for live editor content. */
   const applyEdit = useCallback(
-    (updater: (prev: CanvasJson) => CanvasJson) => {
+    (updater: (prev: CanvasJson) => CanvasJson, options?: { readonly record?: boolean }) => {
       if (readOnly) return
-      updateDoc(updater)
+      const record = options?.record ?? true
+      updateDoc((prev) => {
+        const next = updater(prev)
+        if (next === prev) return prev
+        if (record) {
+          // A canvas edit during an edit session (e.g. dragging by the grip) first closes the
+          // session's pending typing as its own step, then records itself.
+          commitSession(prev)
+          pushStep(prev)
+          if (sessionStartRef.current !== null) sessionStartRef.current = next
+        }
+        // Keep the ref current for callers that act in the same tick (e.g. create → edit).
+        docRef.current = next
+        return next
+      })
+    },
+    [commitSession, pushStep, readOnly, updateDoc],
+  )
+
+  // Edit sessions start when a box enters edit mode and end when it leaves (or disappears).
+  useLayoutEffect(() => {
+    if (activeEditingId === null) return
+    sessionStartRef.current = docRef.current
+    return () => {
+      commitSession(docRef.current)
+      sessionStartRef.current = null
+    }
+  }, [activeEditingId, commitSession])
+
+  const stepHistory = useCallback(
+    (direction: 'undo' | 'redo'): boolean => {
+      if (readOnly) return false
+      const move =
+        direction === 'undo'
+          ? undoCanvasHistory(historyRef.current, docRef.current)
+          : redoCanvasHistory(historyRef.current, docRef.current)
+      if (!move) return false
+      historyRef.current = move.history
+      setLivePositions(EMPTY_POSITIONS)
+      setLiveSizes(EMPTY_SIZES)
+      docRef.current = move.doc
+      updateDoc(() => move.doc)
+      return true
     },
     [readOnly, updateDoc],
   )
@@ -341,7 +411,7 @@ function CanvasWorkspaceInner({
     (content: TipTapDoc) => {
       const id = editingRef.current
       if (id === null) return
-      applyEdit((prev) => updateTextElementContent(prev, id, content))
+      applyEdit((prev) => updateTextElementContent(prev, id, content), { record: false })
     },
     [applyEdit],
   )
@@ -480,6 +550,9 @@ function CanvasWorkspaceInner({
           if (!ids.some((id) => docRef.current.elements[id]?.type === 'text')) return false
           applyEdit((prev) => toggleTextElementsMark(prev, ids, action.mark))
           return true
+        case 'undo':
+        case 'redo':
+          return stepHistory(action.type)
         case 'tool':
           // Image picking arrives with the image pipeline (`T4.8`).
           if (action.tool === 'image') return false
@@ -487,7 +560,7 @@ function CanvasWorkspaceInner({
           return true
       }
     },
-    [applyEdit, deleteSelected, duplicateSelected, enterEdit, exitEdit],
+    [applyEdit, deleteSelected, duplicateSelected, enterEdit, exitEdit, stepHistory],
   )
 
   useCanvasShortcuts(!readOnly, {

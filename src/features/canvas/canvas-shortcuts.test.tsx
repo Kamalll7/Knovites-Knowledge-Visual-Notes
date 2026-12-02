@@ -64,6 +64,15 @@ describe('resolveCanvasShortcut [T4.3, FR-CVS-02, FR-CVS-03]', () => {
     expect(resolveCanvasShortcut(key('b', { ctrl: true, shift: true }))).toBeNull()
   })
 
+  it('maps Mod+Z to undo and Mod+Shift+Z to redo [T4.7, FR-CVS-06]', () => {
+    expect(resolveCanvasShortcut(key('z', { ctrl: true }))).toEqual({ type: 'undo' })
+    expect(resolveCanvasShortcut(key('z', { meta: true }))).toEqual({ type: 'undo' })
+    expect(resolveCanvasShortcut(key('Z', { ctrl: true, shift: true }))).toEqual({ type: 'redo' })
+    expect(resolveCanvasShortcut(key('z', { meta: true, shift: true }))).toEqual({ type: 'redo' })
+    expect(resolveCanvasShortcut(key('z'))).toBeNull()
+    expect(resolveCanvasShortcut(key('z', { ctrl: true, alt: true }))).toBeNull()
+  })
+
   it('maps Enter to edit mode, but not Shift/Ctrl+Enter [T4.4, FR-CVS-04]', () => {
     expect(resolveCanvasShortcut(key('Enter'))).toEqual({ type: 'edit' })
     expect(resolveCanvasShortcut(key('Enter', { shift: true }))).toBeNull()

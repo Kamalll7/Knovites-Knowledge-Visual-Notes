@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { Editor } from '@tiptap/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/app/ThemeProvider'
@@ -416,5 +417,169 @@ describe('CanvasWorkspace whole-box formatting [T4.5, FR-TXT-05]', () => {
     // Toggling again removes the mark from the whole box.
     fireEvent.click(screen.getByTestId('canvas-box-bold'))
     expect(screen.getByTestId('canvas-box-bold')).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('CanvasWorkspace canvas undo/redo [T4.7, FR-CVS-06]', () => {
+  beforeEach(() => {
+    capturedFlowProps.length = 0
+    viewportState.zoom = 1
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const workspace = () => screen.getByTestId('canvas-workspace')
+  const undo = () => fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+  const redo = () => fireEvent.keyDown(document.body, { key: 'Z', ctrlKey: true, shiftKey: true })
+  const nodeOf = (id: string) =>
+    (lastFlowProps()['nodes'] as Array<{ id: string; position: { x: number; y: number } }>).find(
+      (n) => n.id === id,
+    )
+  const liveEditor = (): Editor =>
+    (document.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }).editor
+
+  it('undoes and redoes move, style, and delete one gesture at a time, then autosaves', async () => {
+    const onSaveDoc = vi.fn<(doc: CanvasJson) => Promise<boolean>>().mockResolvedValue(true)
+    renderWorkspace(twoNoteDoc(), { onSaveDoc })
+
+    // Nothing to undo yet: the browser default is kept.
+    expect(undo()).toBe(true)
+
+    const onNodeDragStop = lastFlowProps()['onNodeDragStop'] as (...args: unknown[]) => void
+    act(() => {
+      onNodeDragStop({}, {}, [{ id: 'e_aaaaaaa1', position: { x: 400, y: 500 } }])
+    })
+    selectNodes('e_aaaaaaa1')
+    fireEvent.click(screen.getByTestId('canvas-style-frame-toggle'))
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    expect(workspace()).toHaveAttribute('data-element-count', '1')
+
+    expect(undo()).toBe(false) // handled → default prevented
+    expect(workspace()).toHaveAttribute('data-element-count', '2')
+    undo()
+    expect(screen.getByTestId('canvas-card-surface-e_aaaaaaa1')).toHaveAttribute(
+      'data-frame-mode',
+      'card',
+    )
+    undo()
+    expect(nodeOf('e_aaaaaaa1')!.position).toEqual({ x: 100, y: 100 })
+    expect(undo()).toBe(true) // history exhausted
+
+    redo()
+    expect(nodeOf('e_aaaaaaa1')!.position).toEqual({ x: 400, y: 500 })
+    redo()
+    expect(screen.getByTestId('canvas-card-surface-e_aaaaaaa1')).toHaveAttribute(
+      'data-frame-mode',
+      'none',
+    )
+    redo()
+    expect(workspace()).toHaveAttribute('data-element-count', '1')
+    expect(redo()).toBe(true)
+
+    // Undo back to the start: the autosave writes the restored document.
+    undo()
+    undo()
+    undo()
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(onSaveDoc).toHaveBeenCalled()
+    expect(onSaveDoc.mock.calls.at(-1)![0]).toEqual(twoNoteDoc())
+  })
+
+  it('a new edit after undo discards the redo branch', () => {
+    renderWorkspace(twoNoteDoc())
+    selectNodes('e_aaaaaaa1')
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    undo()
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' })
+    redo()
+    expect(nodeOf('e_aaaaaaa1')!.position).toEqual({ x: 100, y: 101 })
+  })
+
+  it('records a whole edit session as one step; Ctrl+Z inside the editor stays with ProseMirror', () => {
+    renderWorkspace(twoNoteDoc())
+    selectNodes('e_aaaaaaa2')
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' }) // step 1 (before the session)
+
+    const onNodeDoubleClick = lastFlowProps()['onNodeDoubleClick'] as (...args: unknown[]) => void
+    act(() => {
+      onNodeDoubleClick({}, { id: 'e_aaaaaaa1', type: 'canvasText' })
+    })
+    act(() => {
+      liveEditor().commands.insertContentAt(1, 'A')
+    })
+    act(() => {
+      liveEditor().commands.insertContentAt(1, 'B')
+    })
+    act(() => {
+      liveEditor().commands.insertContentAt(1, 'C')
+    })
+    // Canvas shortcuts are inert while editing: Ctrl+Z on the page does not touch canvas history.
+    expect(undo()).toBe(true)
+    expect(liveEditor().getText()).toBe('CBAnote a0')
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.getByTestId('canvas-card-surface-e_aaaaaaa1')).toHaveTextContent('CBAnote a0')
+
+    undo() // the whole session at once
+    expect(screen.getByTestId('canvas-card-surface-e_aaaaaaa1')).toHaveTextContent(/^note a0$/)
+    expect(nodeOf('e_aaaaaaa2')!.position).toEqual({ x: 301, y: 100 })
+    undo() // the nudge before the session
+    expect(nodeOf('e_aaaaaaa2')!.position).toEqual({ x: 300, y: 100 })
+    redo()
+    redo()
+    expect(screen.getByTestId('canvas-card-surface-e_aaaaaaa1')).toHaveTextContent('CBAnote a0')
+  })
+
+  it('an edit session without changes records nothing; creating a box and typing are two steps', () => {
+    renderWorkspace(twoNoteDoc())
+    const onNodeDoubleClick = lastFlowProps()['onNodeDoubleClick'] as (...args: unknown[]) => void
+    act(() => {
+      onNodeDoubleClick({}, { id: 'e_aaaaaaa1', type: 'canvasText' })
+    })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(undo()).toBe(true) // nothing recorded
+
+    fireEvent.click(screen.getByTestId('canvas-tool-text'))
+    const onPaneClick = lastFlowProps()['onPaneClick'] as (event: unknown) => void
+    act(() => {
+      onPaneClick({ clientX: 50, clientY: 60 })
+    })
+    expect(workspace()).toHaveAttribute('data-element-count', '3')
+    act(() => {
+      liveEditor().commands.insertContent('typed')
+    })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    const created = [...document.querySelectorAll('[data-testid^="canvas-card-surface-e_"]')].find(
+      (el) => el.textContent?.includes('typed'),
+    )
+    expect(created).toBeDefined()
+
+    undo()
+    expect(workspace()).toHaveAttribute('data-element-count', '3')
+    expect(document.body.textContent).not.toContain('typed')
+    undo()
+    expect(workspace()).toHaveAttribute('data-element-count', '2')
+    expect(undo()).toBe(true)
+  })
+
+  it('keeps at most 100 canvas steps', () => {
+    renderWorkspace(twoNoteDoc())
+    selectNodes('e_aaaaaaa1')
+    for (let i = 0; i < 105; i++) fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(nodeOf('e_aaaaaaa1')!.position.x).toBe(205)
+    let undone = 0
+    while (!undo()) undone++
+    expect(undone).toBe(100)
+    expect(nodeOf('e_aaaaaaa1')!.position.x).toBe(105)
+  })
+
+  it('read-only never undoes', () => {
+    renderWorkspace(twoNoteDoc(), { readOnly: true })
+    expect(undo()).toBe(true)
   })
 })

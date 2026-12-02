@@ -17,6 +17,8 @@ export type CanvasShortcutAction =
   | { readonly type: 'nudge'; readonly dx: number; readonly dy: number }
   | { readonly type: 'zorder'; readonly direction: 'forward' | 'backward' }
   | { readonly type: 'tool'; readonly tool: CanvasTool }
+  | { readonly type: 'undo' }
+  | { readonly type: 'redo' }
 
 export interface CanvasKeyLike {
   readonly key: string
@@ -59,7 +61,11 @@ export function resolveCanvasShortcut(event: CanvasKeyLike): CanvasShortcutActio
 
   if (mod) {
     const lower = key.toLowerCase()
-    if (event.shiftKey) return lower === 's' ? { type: 'format', mark: 'strike' } : null
+    if (event.shiftKey) {
+      if (lower === 's') return { type: 'format', mark: 'strike' }
+      return lower === 'z' ? { type: 'redo' } : null
+    }
+    if (lower === 'z') return { type: 'undo' }
     if (lower === 'd') return { type: 'duplicate' }
     if (lower === 'b') return { type: 'format', mark: 'bold' }
     if (lower === 'i') return { type: 'format', mark: 'italic' }
