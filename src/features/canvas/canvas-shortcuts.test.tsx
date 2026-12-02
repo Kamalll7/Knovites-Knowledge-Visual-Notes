@@ -43,6 +43,27 @@ describe('resolveCanvasShortcut [T4.3, FR-CVS-02, FR-CVS-03]', () => {
     expect(resolveCanvasShortcut(key('i'))).toEqual({ type: 'tool', tool: 'image' })
   })
 
+  it('maps Mod+B/I/U and Mod+Shift+S to whole-box formatting [T4.5, FR-TXT-05]', () => {
+    expect(resolveCanvasShortcut(key('b', { ctrl: true }))).toEqual({
+      type: 'format',
+      mark: 'bold',
+    })
+    expect(resolveCanvasShortcut(key('I', { meta: true }))).toEqual({
+      type: 'format',
+      mark: 'italic',
+    })
+    expect(resolveCanvasShortcut(key('u', { ctrl: true }))).toEqual({
+      type: 'format',
+      mark: 'underline',
+    })
+    expect(resolveCanvasShortcut(key('S', { ctrl: true, shift: true }))).toEqual({
+      type: 'format',
+      mark: 'strike',
+    })
+    expect(resolveCanvasShortcut(key('s', { ctrl: true }))).toBeNull()
+    expect(resolveCanvasShortcut(key('b', { ctrl: true, shift: true }))).toBeNull()
+  })
+
   it('maps Enter to edit mode, but not Shift/Ctrl+Enter [T4.4, FR-CVS-04]', () => {
     expect(resolveCanvasShortcut(key('Enter'))).toEqual({ type: 'edit' })
     expect(resolveCanvasShortcut(key('Enter', { shift: true }))).toBeNull()

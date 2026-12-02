@@ -48,6 +48,7 @@ import {
   sendElementsToBack,
   serializeCanvasClipboard,
   setTextElementScale,
+  toggleTextElementsMark,
   updateTextElementStyle,
   type CanvasClipboardPayload,
   type TextResizeMode,
@@ -475,6 +476,10 @@ function CanvasWorkspaceInner({
               : sendElementsBackward(prev, ids),
           )
           return true
+        case 'format':
+          if (!ids.some((id) => docRef.current.elements[id]?.type === 'text')) return false
+          applyEdit((prev) => toggleTextElementsMark(prev, ids, action.mark))
+          return true
         case 'tool':
           // Image picking arrives with the image pipeline (`T4.8`).
           if (action.tool === 'image') return false
@@ -591,6 +596,9 @@ function CanvasWorkspaceInner({
           <CanvasSelectionToolbar
             selected={selectedElements}
             onStyle={handleStyle}
+            onToggleMark={(mark) =>
+              applyEdit((prev) => toggleTextElementsMark(prev, selectedList, mark))
+            }
             onResetScale={() => applyEdit((prev) => setTextElementScale(prev, selectedList, 1))}
             onBringToFront={() => applyEdit((prev) => bringElementsToFront(prev, selectedList))}
             onSendToBack={() => applyEdit((prev) => sendElementsToBack(prev, selectedList))}

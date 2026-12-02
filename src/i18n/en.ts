@@ -90,6 +90,11 @@ export const en = {
       text: 'Text (T)',
       image: 'Image (I)',
     },
+    code: {
+      copy: 'Copy code',
+      copied: 'Copied',
+      language: 'Code language',
+    },
     format: {
       toolbarLabel: 'Text formatting',
       font: 'Font',
@@ -103,6 +108,7 @@ export const en = {
       italic: 'Italic (Ctrl+I)',
       underline: 'Underline (Ctrl+U)',
       strike: 'Strikethrough',
+      strikeShortcut: 'Strikethrough (Ctrl+Shift+S)',
       inlineCode: 'Inline code',
       textColor: 'Text color',
       highlight: 'Highlight',

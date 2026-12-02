@@ -4,6 +4,7 @@ import {
   parseCanvasClipboard,
   type CanvasClipboardPayload,
 } from '@/features/canvas/canvas-operations'
+import type { WholeBoxMark } from '@/features/canvas/rich-text-ops'
 
 export type CanvasTool = 'select' | 'hand' | 'text' | 'image'
 
@@ -12,6 +13,7 @@ export type CanvasShortcutAction =
   | { readonly type: 'duplicate' }
   | { readonly type: 'escape' }
   | { readonly type: 'edit' }
+  | { readonly type: 'format'; readonly mark: WholeBoxMark }
   | { readonly type: 'nudge'; readonly dx: number; readonly dy: number }
   | { readonly type: 'zorder'; readonly direction: 'forward' | 'backward' }
   | { readonly type: 'tool'; readonly tool: CanvasTool }
@@ -56,7 +58,12 @@ export function resolveCanvasShortcut(event: CanvasKeyLike): CanvasShortcutActio
   if (event.altKey) return null
 
   if (mod) {
-    if (!event.shiftKey && key.toLowerCase() === 'd') return { type: 'duplicate' }
+    const lower = key.toLowerCase()
+    if (event.shiftKey) return lower === 's' ? { type: 'format', mark: 'strike' } : null
+    if (lower === 'd') return { type: 'duplicate' }
+    if (lower === 'b') return { type: 'format', mark: 'bold' }
+    if (lower === 'i') return { type: 'format', mark: 'italic' }
+    if (lower === 'u') return { type: 'format', mark: 'underline' }
     return null
   }
 

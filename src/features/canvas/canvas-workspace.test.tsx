@@ -377,3 +377,44 @@ describe('CanvasWorkspace text edit mode [T4.4, FR-CVS-04, FR-TXT-01]', () => {
     expect(document.querySelectorAll('.ProseMirror')).toHaveLength(1)
   })
 })
+
+describe('CanvasWorkspace whole-box formatting [T4.5, FR-TXT-05]', () => {
+  beforeEach(() => {
+    capturedFlowProps.length = 0
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const contentOf = (doc: CanvasJson, id: string) =>
+    JSON.stringify((doc.elements[id] as CanvasTextElement).content)
+
+  it('Ctrl+B and the toolbar buttons format the whole selected box without edit mode', async () => {
+    const onSaveDoc = vi.fn<(doc: CanvasJson) => Promise<boolean>>().mockResolvedValue(true)
+    renderWorkspace(twoNoteDoc(), { onSaveDoc })
+
+    // Nothing selected: the browser default is kept.
+    expect(fireEvent.keyDown(document.body, { key: 'b', ctrlKey: true })).toBe(true)
+
+    selectNodes('e_aaaaaaa1')
+    expect(fireEvent.keyDown(document.body, { key: 'b', ctrlKey: true })).toBe(false)
+    expect(screen.getByTestId('canvas-box-bold')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('canvas-box-italic'))
+    expect(document.querySelectorAll('.ProseMirror')).toHaveLength(0)
+
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(onSaveDoc).toHaveBeenCalledTimes(1)
+    const saved = onSaveDoc.mock.calls[0]![0]
+    expect(contentOf(saved, 'e_aaaaaaa1')).toContain('"bold"')
+    expect(contentOf(saved, 'e_aaaaaaa1')).toContain('"italic"')
+    expect(contentOf(saved, 'e_aaaaaaa2')).not.toContain('"bold"')
+
+    // Toggling again removes the mark from the whole box.
+    fireEvent.click(screen.getByTestId('canvas-box-bold'))
+    expect(screen.getByTestId('canvas-box-bold')).toHaveAttribute('aria-pressed', 'false')
+  })
+})

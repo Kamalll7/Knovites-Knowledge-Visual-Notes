@@ -1,4 +1,15 @@
-import { BringToFront, Copy, SendToBack, SquareDashed, Square, Trash2 } from 'lucide-react'
+import {
+  Bold,
+  BringToFront,
+  Copy,
+  Italic,
+  SendToBack,
+  SquareDashed,
+  Square,
+  Strikethrough,
+  Trash2,
+  Underline,
+} from 'lucide-react'
 import { memo } from 'react'
 import {
   CANVAS_STYLE_TOKENS,
@@ -7,6 +18,7 @@ import {
   type CanvasTextElement,
 } from '@/domain/schema'
 import type { TextStylePatch } from '@/features/canvas/canvas-operations'
+import { isMarkOnWholeDoc, type WholeBoxMark } from '@/features/canvas/rich-text-ops'
 import {
   isFrameNoneStyle,
   resolveCanvasCardBgCss,
@@ -20,6 +32,8 @@ import { cn } from '@/ui/lib/utils'
 export interface CanvasSelectionToolbarProps {
   readonly selected: ReadonlyArray<{ readonly id: string; readonly element: CanvasElement }>
   readonly onStyle: (patch: TextStylePatch) => void
+  /** Applies a mark to the whole content of the selected text boxes (`FR-TXT-05`). */
+  readonly onToggleMark: (mark: WholeBoxMark) => void
   readonly onResetScale: () => void
   readonly onBringToFront: () => void
   readonly onSendToBack: () => void
@@ -123,6 +137,7 @@ function commonValue<T>(values: ReadonlyArray<T>): T | null {
 export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
   selected,
   onStyle,
+  onToggleMark,
   onResetScale,
   onBringToFront,
   onSendToBack,
@@ -137,6 +152,12 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
   const border = commonValue(texts.map((t) => t.style.border))
   const allFrameless = texts.length > 0 && texts.every((t) => isFrameNoneStyle(t.style))
   const scaled = texts.find((t) => (t.textScale ?? 1) !== 1)
+  const markButtons = [
+    ['bold', Bold, en.canvas.format.bold],
+    ['italic', Italic, en.canvas.format.italic],
+    ['underline', Underline, en.canvas.format.underline],
+    ['strike', Strikethrough, en.canvas.format.strikeShortcut],
+  ] as const
 
   return (
     <div
@@ -178,6 +199,26 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
             )}
             <span>{allFrameless ? en.canvas.selection.showBox : en.canvas.selection.hideBox}</span>
           </Button>
+          <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-border" />
+          {markButtons.map(([mark, Icon, label]) => {
+            const active = texts.every((t) => isMarkOnWholeDoc(t.content, mark))
+            return (
+              <Button
+                key={mark}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                data-testid={`canvas-box-${mark}`}
+                aria-label={label}
+                title={label}
+                aria-pressed={active}
+                onClick={() => onToggleMark(mark)}
+                className={cn(active && 'bg-primary/15 text-primary hover:bg-primary/20')}
+              >
+                <Icon aria-hidden="true" />
+              </Button>
+            )
+          })}
           {scaled ? (
             <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-md bg-secondary pl-2 text-xs">
               <span data-testid="canvas-scale-badge" className="font-mono tabular-nums">
