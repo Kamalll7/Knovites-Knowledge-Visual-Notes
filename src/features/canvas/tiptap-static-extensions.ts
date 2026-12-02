@@ -7,6 +7,7 @@ import { FontSize } from '@tiptap/extension-text-style/font-size'
 import { Underline } from '@tiptap/extension-underline'
 import { StarterKit } from '@tiptap/starter-kit'
 import { isAllowedHref, isTextColorToken } from '@/domain/schema'
+import { normalizeCanvasFontFamily, normalizeCanvasFontSize } from '@/features/canvas/canvas-fonts'
 import { resolveHighlightToken, resolveTextColorCss } from '@/features/canvas/canvas-tokens'
 
 const SemanticColor = Color.extend({
@@ -17,6 +18,11 @@ const SemanticColor = Color.extend({
         attributes: {
           color: {
             default: null,
+            // Only semantic tokens survive parsing (owner decision 2026-11-27): pasted hex → Auto.
+            parseHTML: (element) => {
+              const token = element.getAttribute('data-color-token')
+              return isTextColorToken(token) ? token : null
+            },
             renderHTML: (attributes) => {
               const raw = attributes['color']
               if (!isTextColorToken(raw)) return {}
@@ -39,6 +45,10 @@ const SemanticHighlight = Highlight.extend({
     return {
       color: {
         default: null,
+        parseHTML: (element) =>
+          resolveHighlightToken(
+            element.getAttribute('data-highlight-token') ?? element.getAttribute('data-color'),
+          ),
         renderHTML: (attributes) => {
           const token = resolveHighlightToken(attributes['color'])
           if (!token) return {}
@@ -49,6 +59,48 @@ const SemanticHighlight = Highlight.extend({
         },
       },
     }
+  },
+})
+
+/** Restricts parsed `font-family` to the curated list (`FR-TXT-01`, `FR-TXT-06`). */
+const CuratedFontFamily = FontFamily.extend({
+  addGlobalAttributes() {
+    return [
+      {
+        types: this.options.types,
+        attributes: {
+          fontFamily: {
+            default: null,
+            parseHTML: (element) => normalizeCanvasFontFamily(element.style.fontFamily),
+            renderHTML: (attributes) => {
+              const value = normalizeCanvasFontFamily(attributes['fontFamily'])
+              return value ? { style: `font-family: ${value}` } : {}
+            },
+          },
+        },
+      },
+    ]
+  },
+})
+
+/** Restricts parsed `font-size` to safe pixel values within bounds. */
+const SafeFontSize = FontSize.extend({
+  addGlobalAttributes() {
+    return [
+      {
+        types: this.options.types,
+        attributes: {
+          fontSize: {
+            default: null,
+            parseHTML: (element) => normalizeCanvasFontSize(element.style.fontSize),
+            renderHTML: (attributes) => {
+              const value = normalizeCanvasFontSize(attributes['fontSize'])
+              return value ? { style: `font-size: ${value}` } : {}
+            },
+          },
+        },
+      },
+    ]
   },
 })
 
@@ -76,8 +128,8 @@ export function createStaticTipTapExtensions() {
     }),
     TextStyle,
     SemanticColor,
-    FontFamily,
-    FontSize,
+    CuratedFontFamily,
+    SafeFontSize,
     SemanticHighlight.configure({ multicolor: true }),
     TextAlign.configure({
       types: ['heading', 'paragraph'],
