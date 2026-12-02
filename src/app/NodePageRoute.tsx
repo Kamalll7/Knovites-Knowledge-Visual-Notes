@@ -1,8 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
-import type { LoadedPageCanvas } from '@/app/store'
+import type { AssetOperationResult, LoadedPageCanvas } from '@/app/store'
+import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
 import { createEmptyCanvas, type CanvasJson } from '@/domain/schema'
+// Type-only imports: the canvas feature itself stays in the lazy chunk.
+import type { CanvasAssetPort, CanvasAssetResult } from '@/features/canvas/canvas-assets'
+import type { CanvasNotice } from '@/features/canvas/CanvasWorkspace'
 import { NodePageCanvasSkeleton, NodePageShell } from '@/features/page/NodePageShell'
 import { resolveNodePageView, type NodePageSaveStatus } from '@/features/page/page-helpers'
 
@@ -27,6 +31,10 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
   const storageError = useWorkspaceStore((s) => s.storageError)
   const loadPageCanvas = useWorkspaceStore((s) => s.loadPageCanvas)
   const savePageCanvas = useWorkspaceStore((s) => s.savePageCanvas)
+  const loadPageAsset = useWorkspaceStore((s) => s.loadPageAsset)
+  const savePageAsset = useWorkspaceStore((s) => s.savePageAsset)
+  const copyPageAsset = useWorkspaceStore((s) => s.copyPageAsset)
+  const { notify } = useToast()
 
   const view = useMemo(
     () => resolveNodePageView({ tree, rootHome, hydrated, rawNodeId }),
@@ -100,6 +108,36 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
     [activeNodeId, isReadOnly, savePageCanvas],
   )
 
+  // Image assets of the open page (`FR-IMG`), bridged from the store to the canvas feature.
+  const assetPort = useMemo<CanvasAssetPort | undefined>(() => {
+    if (activeNodeId === null || isReadOnly) return undefined
+    const toResult = (result: AssetOperationResult): CanvasAssetResult =>
+      result.ok ? { ok: true } : { ok: false, message: result.message }
+    return {
+      load: (path) => loadPageAsset(activeNodeId, path),
+      save: async (path, blob) => toResult(await savePageAsset(activeNodeId, path, blob)),
+      copyFrom: async (sourceNodeId, path) =>
+        toResult(await copyPageAsset(sourceNodeId, activeNodeId, path)),
+    }
+  }, [activeNodeId, copyPageAsset, isReadOnly, loadPageAsset, savePageAsset])
+
+  // Read-only pages still display their images.
+  const readOnlyAssetPort = useMemo<CanvasAssetPort | undefined>(() => {
+    if (activeNodeId === null || !isReadOnly) return undefined
+    const refused = async (): Promise<CanvasAssetResult> => ({
+      ok: false,
+      message: 'This page is read-only.',
+    })
+    return { load: (path) => loadPageAsset(activeNodeId, path), save: refused, copyFrom: refused }
+  }, [activeNodeId, isReadOnly, loadPageAsset])
+
+  const handleNotify = useCallback(
+    (notice: CanvasNotice) => {
+      notify({ title: notice.title, description: notice.description, variant: notice.variant })
+    },
+    [notify],
+  )
+
   const saveStatus: NodePageSaveStatus = isReadOnly
     ? 'readonly'
     : canvasSaveStatus !== 'idle'
@@ -131,6 +169,8 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
           readOnly={isReadOnly}
           onSaveDoc={handleSaveDoc}
           onSaveStatusChange={setCanvasSaveStatus}
+          assets={assetPort ?? readOnlyAssetPort}
+          onNotify={handleNotify}
         />
       </Suspense>
     ) : (

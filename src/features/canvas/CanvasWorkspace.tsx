@@ -16,12 +16,18 @@ import {
   type ResizeParams,
   type XYPosition,
 } from '@xyflow/react'
-import { Hand, MousePointer2, Plus, Type } from 'lucide-react'
+import { Hand, ImagePlus, MousePointer2, Plus, Type } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTheme } from '@/app/theme-context'
 import type { CanvasJson, CanvasTextElement, TipTapDoc } from '@/domain/schema'
+import type { ImageRejectReason } from '@/domain/image/image-input'
 import { ActiveTextEditor } from '@/features/canvas/ActiveTextEditor'
+import {
+  AssetUrlCache,
+  CanvasAssetContext,
+  type CanvasAssetPort,
+} from '@/features/canvas/canvas-assets'
 import {
   EMPTY_CANVAS_HISTORY,
   pushCanvasHistory,
@@ -48,7 +54,9 @@ import {
   duplicateCanvasElements,
   moveCanvasElements,
   nudgeCanvasElements,
+  addImageElements,
   pasteCanvasElements,
+  type ImportedImage,
   resizeImageElement,
   resizeTextElement,
   sendElementsBackward,
@@ -61,6 +69,7 @@ import {
   type TextResizeMode,
   type TextStylePatch,
 } from '@/features/canvas/canvas-operations'
+import { processImageFile } from '@/features/canvas/image-pipeline'
 import { CanvasImageNode, CanvasTextNode, CanvasTextSurface } from '@/features/canvas/CanvasNodes'
 import { CanvasSelectionToolbar } from '@/features/canvas/CanvasSelectionToolbar'
 import { FloatingTextToolbar } from '@/features/canvas/TextFormatToolbar'
@@ -81,7 +90,27 @@ export interface CanvasWorkspaceProps {
   readonly readOnly: boolean
   readonly onSaveDoc?: (doc: CanvasJson) => Promise<boolean>
   readonly onSaveStatusChange?: (status: CanvasAutosaveStatus) => void
+  /** Image asset access for this page (`FR-IMG`); without it images cannot be imported. */
+  readonly assets?: CanvasAssetPort
+  /** User-facing notices (rejected images, storage failures), shown by the app as toasts. */
+  readonly onNotify?: (notice: CanvasNotice) => void
 }
+
+export interface CanvasNotice {
+  readonly title: string
+  readonly description?: string
+  readonly variant: 'warning' | 'error'
+}
+
+type ImagePlacement = {
+  readonly anchor: XYPosition
+  readonly align: 'center' | 'top-left'
+}
+
+/** Accepted by the picker; the pipeline still validates real content by magic bytes. */
+const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif'
+/** Gap between an edited text box and an image pasted while editing it (`FR-IMG-01`). */
+const IMAGE_BESIDE_GAP = 24
 
 const EMPTY_EDGES: Edge[] = []
 const EMPTY_SET: ReadonlySet<string> = new Set()
@@ -155,6 +184,8 @@ function CanvasWorkspaceInner({
   readOnly,
   onSaveDoc,
   onSaveStatusChange,
+  assets,
+  onNotify,
 }: CanvasWorkspaceProps) {
   const { resolvedTheme } = useTheme()
   const reactFlow = useReactFlow()
@@ -175,6 +206,14 @@ function CanvasWorkspaceInner({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null)
   const pasteCountRef = useRef(0)
+  const [importing, setImporting] = useState(0)
+  const imageInputRef = useRef<HTMLInputElement | null>(null)
+  const dropTargetRef = useRef<HTMLDivElement | null>(null)
+  const lastPointerRef = useRef<XYPosition | null>(null)
+  const mountedRef = useRef(true)
+  const onNotifyRef = useRef(onNotify)
+  const canImport = !readOnly && assets !== undefined
+  const assetCache = useMemo(() => new AssetUrlCache(assets ?? null), [assets])
   const docRef = useRef(doc)
   const selectedRef = useRef(selectedIds)
   const editingRef = useRef<string | null>(null)
@@ -493,19 +532,200 @@ function CanvasWorkspaceInner({
     return true
   }, [applyEdit, selectOnly])
 
+  useEffect(() => {
+    onNotifyRef.current = onNotify
+  })
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      assetCache.dispose()
+    }
+  }, [assetCache])
+
+  const notify = useCallback((notice: CanvasNotice) => onNotifyRef.current?.(notice), [])
+
   const pasteElements = useCallback(
     (payload: CanvasClipboardPayload) => {
       if (readOnly) return
-      pasteCountRef.current += 1
-      let created: string[] = []
-      applyEdit((prev) => {
-        const result = pasteCanvasElements(prev, payload, { offsetStep: pasteCountRef.current })
-        created = result.newIds
-        return result.doc
+      const apply = () => {
+        pasteCountRef.current += 1
+        let created: string[] = []
+        applyEdit((prev) => {
+          const result = pasteCanvasElements(prev, payload, { offsetStep: pasteCountRef.current })
+          created = result.newIds
+          return result.doc
+        })
+        selectOnly(created)
+      }
+      const foreignAssets =
+        payload.sourceNodeId === nodeId || !assets
+          ? []
+          : [
+              ...new Set(
+                Object.values(payload.elements).flatMap((el) =>
+                  el.type === 'image' ? [el.asset] : [],
+                ),
+              ),
+            ]
+      if (foreignAssets.length === 0) {
+        apply()
+        return
+      }
+      // Cross-node paste: copy the image blobs into this page first (`data-format.md` §5.6).
+      setImporting((n) => n + 1)
+      void Promise.all(
+        foreignAssets.map((path) =>
+          assets!
+            .copyFrom(payload.sourceNodeId, path)
+            .catch(() => ({ ok: false as const, message: '' })),
+        ),
+      ).then((results) => {
+        if (!mountedRef.current) return
+        setImporting((n) => n - 1)
+        results.forEach((result, index) => {
+          if (result.ok) void assetCache.load(foreignAssets[index]!, { retry: true })
+        })
+        apply()
+        if (results.some((result) => !result.ok)) {
+          notify({
+            title: en.canvas.image.copyFailedTitle,
+            description: en.canvas.image.copyFailedBody,
+            variant: 'warning',
+          })
+        }
       })
-      selectOnly(created)
     },
-    [applyEdit, readOnly, selectOnly],
+    [applyEdit, assetCache, assets, nodeId, notify, readOnly, selectOnly],
+  )
+
+  /** Viewport center in flow coordinates (picker, or paste without a pointer over the canvas). */
+  const centerPlacement = useCallback((): ImagePlacement => {
+    const rect = dropTargetRef.current?.getBoundingClientRect()
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
+    const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
+    return { anchor: reactFlow.screenToFlowPosition({ x, y }), align: 'center' }
+  }, [reactFlow])
+
+  /** Paste goes to the pointer, or beside the edited box while editing (`FR-IMG-01`). */
+  const pastePlacement = useCallback((): ImagePlacement => {
+    const editing = editingRef.current
+    const el = editing !== null ? docRef.current.elements[editing] : undefined
+    if (el?.type === 'text') {
+      return {
+        anchor: { x: el.x + el.w * (el.textScale ?? 1) + IMAGE_BESIDE_GAP, y: el.y },
+        align: 'top-left',
+      }
+    }
+    const pointer = lastPointerRef.current
+    return pointer
+      ? { anchor: reactFlow.screenToFlowPosition(pointer), align: 'center' }
+      : centerPlacement()
+  }, [centerPlacement, reactFlow])
+
+  /**
+   * Imports image files (`FR-IMG-01`..`FR-IMG-03`): each file goes through the pipeline and is
+   * stored before the elements are added together as one undo step.
+   */
+  const importImages = useCallback(
+    async (files: ReadonlyArray<File>, placement: ImagePlacement) => {
+      if (!canImport || files.length === 0) return
+      setImporting((n) => n + 1)
+      const added: ImportedImage[] = []
+      const rejected: ImageRejectReason[] = []
+      let largeGif = false
+      let saveError: string | null = null
+      try {
+        for (const file of files) {
+          const result = await processImageFile(file)
+          if (!result.ok) {
+            rejected.push(result.reason)
+            continue
+          }
+          const saved = await assets!.save(result.image.path, result.image.blob)
+          if (!saved.ok) {
+            saveError = saved.message
+            continue
+          }
+          assetCache.prime(result.image.path, result.image.blob)
+          if (result.image.warning === 'large_gif') largeGif = true
+          added.push({ asset: result.image.path, nw: result.image.nw, nh: result.image.nh })
+        }
+      } finally {
+        if (mountedRef.current) setImporting((n) => n - 1)
+      }
+      if (!mountedRef.current) return
+      if (added.length > 0) {
+        let created: string[] = []
+        applyEdit((prev) => {
+          const result = addImageElements(prev, added, placement)
+          created = result.newIds
+          return result.doc
+        })
+        if (editingRef.current === null) selectOnly(created)
+      }
+      if (rejected.length > 0) {
+        notify({
+          title: en.canvas.image.rejectedTitle(rejected.length),
+          description: [...new Set(rejected)].map((r) => en.canvas.image.rejected[r]).join(' '),
+          variant: 'error',
+        })
+      }
+      if (saveError !== null) {
+        notify({ title: en.canvas.image.saveFailedTitle, description: saveError, variant: 'error' })
+      }
+      if (largeGif) {
+        notify({
+          title: en.canvas.image.largeGifTitle,
+          description: en.canvas.image.largeGifBody,
+          variant: 'warning',
+        })
+      }
+    },
+    [applyEdit, assetCache, assets, canImport, notify, selectOnly],
+  )
+
+  const openImagePicker = useCallback(() => {
+    if (!canImport) return false
+    imageInputRef.current?.click()
+    return true
+  }, [canImport])
+
+  const handleImageInput = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files ?? [])
+      event.target.value = ''
+      void importImages(files, centerPlacement())
+    },
+    [centerPlacement, importImages],
+  )
+
+  const handleDragOver = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      if (!canImport || !Array.from(event.dataTransfer.types).includes('Files')) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    },
+    [canImport],
+  )
+
+  const handleDrop = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      const files = Array.from(event.dataTransfer.files ?? [])
+      if (!canImport || files.length === 0) return
+      event.preventDefault()
+      const anchor = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+      void importImages(files, { anchor, align: 'center' })
+    },
+    [canImport, importImages, reactFlow],
+  )
+
+  const handlePasteImages = useCallback(
+    (files: File[]) => {
+      void importImages(files, pastePlacement())
+    },
+    [importImages, pastePlacement],
   )
 
   const handleShortcut = useCallback(
@@ -554,13 +774,20 @@ function CanvasWorkspaceInner({
         case 'redo':
           return stepHistory(action.type)
         case 'tool':
-          // Image picking arrives with the image pipeline (`T4.8`).
-          if (action.tool === 'image') return false
+          if (action.tool === 'image') return openImagePicker()
           setTool(action.tool)
           return true
       }
     },
-    [applyEdit, deleteSelected, duplicateSelected, enterEdit, exitEdit, stepHistory],
+    [
+      applyEdit,
+      deleteSelected,
+      duplicateSelected,
+      enterEdit,
+      exitEdit,
+      openImagePicker,
+      stepHistory,
+    ],
   )
 
   useCanvasShortcuts(!readOnly, {
@@ -572,6 +799,7 @@ function CanvasWorkspaceInner({
       return serializeCanvasClipboard(nodeId, docRef.current, ids)
     },
     onPasteElements: pasteElements,
+    onPasteFiles: canImport ? handlePasteImages : undefined,
   })
 
   const handlePaneClick = useCallback(
@@ -612,186 +840,238 @@ function CanvasWorkspaceInner({
 
   return (
     <CanvasInteractionContext.Provider value={interactionApi}>
-      <div
-        data-testid="canvas-workspace"
-        data-node-id={nodeId}
-        data-element-count={nodes.length}
-        data-tool={tool}
-        data-selected-count={selectedList.length}
-        data-editing-id={activeEditingId ?? undefined}
-        className="relative flex min-h-[460px] flex-1 flex-col bg-background"
-      >
-        {!readOnly && !isEmpty ? (
-          <div
-            role="toolbar"
-            aria-label={en.canvas.tools.label}
-            data-testid="canvas-toolbar"
-            className="absolute top-3 left-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-1 shadow-sm backdrop-blur-sm"
-          >
-            {(
-              [
-                ['select', MousePointer2, en.canvas.tools.select],
-                ['hand', Hand, en.canvas.tools.hand],
-                ['text', Type, en.canvas.tools.text],
-              ] as const
-            ).map(([id, Icon, label]) => (
-              <Button
-                key={id}
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                data-testid={`canvas-tool-${id}`}
-                aria-label={label}
-                aria-pressed={tool === id}
-                title={label}
-                onClick={() => setTool(id)}
-                className={cn(tool === id && 'bg-primary/15 text-primary hover:bg-primary/20')}
-              >
-                <Icon aria-hidden="true" />
-              </Button>
-            ))}
-            <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-border" />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              data-testid="canvas-add-text"
-              onClick={handleAddTextBox}
-              className="h-7 gap-1.5 px-2.5 text-xs"
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              <span>{en.canvas.addText}</span>
-            </Button>
-          </div>
-        ) : null}
-
-        {!readOnly && activeEditingId === null ? (
-          <CanvasSelectionToolbar
-            selected={selectedElements}
-            onStyle={handleStyle}
-            onToggleMark={(mark) =>
-              applyEdit((prev) => toggleTextElementsMark(prev, selectedList, mark))
-            }
-            onResetScale={() => applyEdit((prev) => setTextElementScale(prev, selectedList, 1))}
-            onBringToFront={() => applyEdit((prev) => bringElementsToFront(prev, selectedList))}
-            onSendToBack={() => applyEdit((prev) => sendElementsToBack(prev, selectedList))}
-            onDuplicate={duplicateSelected}
-            onDelete={deleteSelected}
-          />
-        ) : null}
-
+      <CanvasAssetContext.Provider value={assetCache}>
         <div
-          className={cn(
-            'relative h-full min-h-[460px] w-full flex-1',
-            tool === 'text' && 'knovites-canvas-tool-text',
-          )}
-          onDoubleClick={handleDoubleClick}
+          data-testid="canvas-workspace"
+          data-node-id={nodeId}
+          data-element-count={nodes.length}
+          data-tool={tool}
+          data-selected-count={selectedList.length}
+          data-editing-id={activeEditingId ?? undefined}
+          data-importing={importing}
+          className="relative flex min-h-[460px] flex-1 flex-col bg-background"
         >
-          <ReactFlow
-            nodes={nodes}
-            edges={EMPTY_EDGES}
-            nodeTypes={CANVAS_NODE_TYPES}
-            onNodesChange={handleNodesChange}
-            onNodeDragStop={handleNodeDragStop}
-            onNodeDoubleClick={handleNodeDoubleClick}
-            onPaneClick={handlePaneClick}
-            onlyRenderVisibleElements={true}
-            nodesDraggable={!readOnly && !handMode}
-            nodesConnectable={false}
-            elementsSelectable={!readOnly && !handMode}
-            elevateNodesOnSelect={false}
-            selectionOnDrag={!readOnly && !handMode}
-            selectionMode={SelectionMode.Partial}
-            multiSelectionKeyCode="Shift"
-            deleteKeyCode={null}
-            minZoom={0.1}
-            maxZoom={4}
-            panOnDrag={handMode || readOnly ? true : PAN_BUTTONS_SELECT}
-            panOnScroll={true}
-            zoomOnScroll={false}
-            zoomOnPinch={true}
-            zoomOnDoubleClick={false}
-            forceColorMode={resolvedTheme}
-            fitView={nodes.length > 0}
-            fitViewOptions={FIT_VIEW_OPTIONS}
-          >
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={20}
-              size={1}
-              color="var(--border)"
-              bgColor="var(--bg)"
-            />
-            <Controls showInteractive={false} />
-            {editingElement && activeEditingId ? (
-              <ViewportPortal>
-                <div
-                  data-testid="canvas-editing-layer"
-                  className="knovites-editing-layer nodrag nopan nowheel"
-                  style={{
-                    transform: `translate(${livePositions.get(activeEditingId)?.x ?? editingElement.x}px, ${livePositions.get(activeEditingId)?.y ?? editingElement.y}px)`,
-                    zIndex: 1000,
-                  }}
+          {!readOnly && !isEmpty ? (
+            <div
+              role="toolbar"
+              aria-label={en.canvas.tools.label}
+              data-testid="canvas-toolbar"
+              className="absolute top-3 left-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-1 shadow-sm backdrop-blur-sm"
+            >
+              {(
+                [
+                  ['select', MousePointer2, en.canvas.tools.select],
+                  ['hand', Hand, en.canvas.tools.hand],
+                  ['text', Type, en.canvas.tools.text],
+                ] as const
+              ).map(([id, Icon, label]) => (
+                <Button
+                  key={id}
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  data-testid={`canvas-tool-${id}`}
+                  aria-label={label}
+                  aria-pressed={tool === id}
+                  title={label}
+                  onClick={() => setTool(id)}
+                  className={cn(tool === id && 'bg-primary/15 text-primary hover:bg-primary/20')}
                 >
-                  <CanvasTextSurface
-                    elementId={activeEditingId}
-                    element={editingElement}
-                    mode="editing"
-                    body={
-                      <ActiveTextEditor
-                        key={activeEditingId}
-                        elementId={activeEditingId}
-                        initialDoc={editingElement.content}
-                        onChange={handleEditorContent}
-                        onExit={exitEdit}
-                        onEditorChange={setActiveEditor}
-                      />
-                    }
-                  />
-                </div>
-              </ViewportPortal>
+                  <Icon aria-hidden="true" />
+                </Button>
+              ))}
+              {canImport ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  data-testid="canvas-tool-image"
+                  aria-label={en.canvas.tools.image}
+                  title={en.canvas.tools.image}
+                  onClick={openImagePicker}
+                >
+                  <ImagePlus aria-hidden="true" />
+                </Button>
+              ) : null}
+              <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-border" />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="canvas-add-text"
+                onClick={handleAddTextBox}
+                className="h-7 gap-1.5 px-2.5 text-xs"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>{en.canvas.addText}</span>
+              </Button>
+            </div>
+          ) : null}
+
+          {!readOnly && activeEditingId === null ? (
+            <CanvasSelectionToolbar
+              selected={selectedElements}
+              onStyle={handleStyle}
+              onToggleMark={(mark) =>
+                applyEdit((prev) => toggleTextElementsMark(prev, selectedList, mark))
+              }
+              onResetScale={() => applyEdit((prev) => setTextElementScale(prev, selectedList, 1))}
+              onBringToFront={() => applyEdit((prev) => bringElementsToFront(prev, selectedList))}
+              onSendToBack={() => applyEdit((prev) => sendElementsToBack(prev, selectedList))}
+              onDuplicate={duplicateSelected}
+              onDelete={deleteSelected}
+            />
+          ) : null}
+
+          <div
+            className={cn(
+              'relative h-full min-h-[460px] w-full flex-1',
+              tool === 'text' && 'knovites-canvas-tool-text',
+            )}
+            ref={dropTargetRef}
+            data-testid="canvas-drop-target"
+            onDoubleClick={handleDoubleClick}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+            onPointerMove={(event) => {
+              lastPointerRef.current = { x: event.clientX, y: event.clientY }
+            }}
+            onPointerLeave={() => {
+              lastPointerRef.current = null
+            }}
+          >
+            <ReactFlow
+              nodes={nodes}
+              edges={EMPTY_EDGES}
+              nodeTypes={CANVAS_NODE_TYPES}
+              onNodesChange={handleNodesChange}
+              onNodeDragStop={handleNodeDragStop}
+              onNodeDoubleClick={handleNodeDoubleClick}
+              onPaneClick={handlePaneClick}
+              onlyRenderVisibleElements={true}
+              nodesDraggable={!readOnly && !handMode}
+              nodesConnectable={false}
+              elementsSelectable={!readOnly && !handMode}
+              elevateNodesOnSelect={false}
+              selectionOnDrag={!readOnly && !handMode}
+              selectionMode={SelectionMode.Partial}
+              multiSelectionKeyCode="Shift"
+              deleteKeyCode={null}
+              minZoom={0.1}
+              maxZoom={4}
+              panOnDrag={handMode || readOnly ? true : PAN_BUTTONS_SELECT}
+              panOnScroll={true}
+              zoomOnScroll={false}
+              zoomOnPinch={true}
+              zoomOnDoubleClick={false}
+              forceColorMode={resolvedTheme}
+              fitView={nodes.length > 0}
+              fitViewOptions={FIT_VIEW_OPTIONS}
+            >
+              <Background
+                variant={BackgroundVariant.Dots}
+                gap={20}
+                size={1}
+                color="var(--border)"
+                bgColor="var(--bg)"
+              />
+              <Controls showInteractive={false} />
+              {editingElement && activeEditingId ? (
+                <ViewportPortal>
+                  <div
+                    data-testid="canvas-editing-layer"
+                    className="knovites-editing-layer nodrag nopan nowheel"
+                    style={{
+                      transform: `translate(${livePositions.get(activeEditingId)?.x ?? editingElement.x}px, ${livePositions.get(activeEditingId)?.y ?? editingElement.y}px)`,
+                      zIndex: 1000,
+                    }}
+                  >
+                    <CanvasTextSurface
+                      elementId={activeEditingId}
+                      element={editingElement}
+                      mode="editing"
+                      body={
+                        <ActiveTextEditor
+                          key={activeEditingId}
+                          elementId={activeEditingId}
+                          initialDoc={editingElement.content}
+                          onChange={handleEditorContent}
+                          onExit={exitEdit}
+                          onEditorChange={setActiveEditor}
+                          onPasteImages={canImport ? handlePasteImages : undefined}
+                        />
+                      }
+                    />
+                  </div>
+                </ViewportPortal>
+              ) : null}
+            </ReactFlow>
+            {editingElement && activeEditingId && activeEditor ? (
+              <FloatingTextToolbar
+                elementId={activeEditingId}
+                editor={activeEditor}
+                textScale={editingElement.textScale ?? 1}
+                position={livePositions.get(activeEditingId) ?? editingElement}
+                visualWidth={editingElement.w * (editingElement.textScale ?? 1)}
+              />
             ) : null}
-          </ReactFlow>
-          {editingElement && activeEditingId && activeEditor ? (
-            <FloatingTextToolbar
-              elementId={activeEditingId}
-              editor={activeEditor}
-              textScale={editingElement.textScale ?? 1}
-              position={livePositions.get(activeEditingId) ?? editingElement}
-              visualWidth={editingElement.w * (editingElement.textScale ?? 1)}
+          </div>
+
+          {isEmpty ? (
+            <div
+              data-testid="canvas-empty-overlay"
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6"
+            >
+              <div className="pointer-events-auto max-w-sm rounded-xl border border-dashed border-border bg-card/90 p-6 text-center shadow-sm backdrop-blur-sm">
+                <Type className="mx-auto size-7 text-primary" aria-hidden="true" />
+                <h2 className="mt-2.5 text-sm font-semibold text-foreground">
+                  {en.canvas.emptyTitle}
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {isHome ? en.canvas.homeEmptyBody : en.canvas.emptyBody}
+                </p>
+                {!readOnly ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-testid="canvas-empty-add-text"
+                    onClick={handleAddTextBox}
+                    className="mt-4 gap-1.5"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    <span>{en.canvas.addText}</span>
+                  </Button>
+                ) : null}
+                {canImport ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="canvas-empty-add-image"
+                    onClick={openImagePicker}
+                    className="mt-4 ml-2 gap-1.5"
+                  >
+                    <ImagePlus className="size-3.5" aria-hidden="true" />
+                    <span>{en.canvas.addImage}</span>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          {canImport ? (
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept={IMAGE_ACCEPT}
+              multiple
+              hidden
+              tabIndex={-1}
+              data-testid="canvas-image-input"
+              onChange={handleImageInput}
             />
           ) : null}
         </div>
-
-        {isEmpty ? (
-          <div
-            data-testid="canvas-empty-overlay"
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6"
-          >
-            <div className="pointer-events-auto max-w-sm rounded-xl border border-dashed border-border bg-card/90 p-6 text-center shadow-sm backdrop-blur-sm">
-              <Type className="mx-auto size-7 text-primary" aria-hidden="true" />
-              <h2 className="mt-2.5 text-sm font-semibold text-foreground">
-                {en.canvas.emptyTitle}
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {isHome ? en.canvas.homeEmptyBody : en.canvas.emptyBody}
-              </p>
-              {!readOnly ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  data-testid="canvas-empty-add-text"
-                  onClick={handleAddTextBox}
-                  className="mt-4 gap-1.5"
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  <span>{en.canvas.addText}</span>
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-      </div>
+      </CanvasAssetContext.Provider>
     </CanvasInteractionContext.Provider>
   )
 }

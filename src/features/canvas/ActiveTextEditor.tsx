@@ -3,6 +3,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { useEffect, useRef } from 'react'
 import { sanitizeEditorContent, type TipTapDoc } from '@/domain/schema'
 import { CodeBlockView } from '@/features/canvas/code-block-view'
+import { clipboardImageFiles } from '@/features/canvas/useCanvasShortcuts'
 import { createStaticTipTapExtensions } from '@/features/canvas/tiptap-static-extensions'
 
 // Same MIT extension set as the static renderer so edit mode and static mode are identical
@@ -17,6 +18,11 @@ export interface ActiveTextEditorProps {
   readonly onChange: (doc: TipTapDoc) => void
   readonly onExit: () => void
   readonly onEditorChange: (editor: Editor | null) => void
+  /**
+   * Image files pasted while editing become separate canvas elements next to the box
+   * (`FR-IMG-01`); there are no inline images inside text.
+   */
+  readonly onPasteImages?: (files: File[]) => void
 }
 
 /** Stops canvas-level handlers (React Flow pan/drag, window shortcuts) from seeing editor input. */
@@ -34,14 +40,17 @@ export function ActiveTextEditor({
   onChange,
   onExit,
   onEditorChange,
+  onPasteImages,
 }: ActiveTextEditorProps) {
   const onChangeRef = useRef(onChange)
   const onExitRef = useRef(onExit)
   const onEditorChangeRef = useRef(onEditorChange)
+  const onPasteImagesRef = useRef(onPasteImages)
   useEffect(() => {
     onChangeRef.current = onChange
     onExitRef.current = onExit
     onEditorChangeRef.current = onEditorChange
+    onPasteImagesRef.current = onPasteImages
   })
 
   const editor = useEditor({
@@ -62,6 +71,14 @@ export function ActiveTextEditor({
           return true
         }
         return false
+      },
+      handlePaste: (_view, event) => {
+        const files = clipboardImageFiles(event.clipboardData)
+        const handler = onPasteImagesRef.current
+        if (files.length === 0 || !handler) return false
+        event.preventDefault()
+        handler(files)
+        return true
       },
     },
     onUpdate: ({ editor: instance }) => {

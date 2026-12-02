@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { NodePageRoute } from '@/app/NodePageRoute'
 import { ThemeProvider } from '@/app/ThemeProvider'
+import { ToastHost } from '@/app/ToastHost'
 import {
   createDexieWorkspaceAdapter,
   createWorkspaceStore,
@@ -17,13 +18,15 @@ function renderNodeRoute(store: WorkspaceStoreApi, initialEntry: string) {
   return render(
     <WorkspaceStoreContext.Provider value={store}>
       <ThemeProvider defaultTheme="dark">
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <Routes>
-            <Route path="/" element={<div data-testid="map-route-stub">Map View</div>} />
-            <Route path="/home" element={<NodePageRoute forcedNodeId={VIRTUAL_ROOT_ID} />} />
-            <Route path="/n/:nodeId" element={<NodePageRoute />} />
-          </Routes>
-        </MemoryRouter>
+        <ToastHost>
+          <MemoryRouter initialEntries={[initialEntry]}>
+            <Routes>
+              <Route path="/" element={<div data-testid="map-route-stub">Map View</div>} />
+              <Route path="/home" element={<NodePageRoute forcedNodeId={VIRTUAL_ROOT_ID} />} />
+              <Route path="/n/:nodeId" element={<NodePageRoute />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastHost>
       </ThemeProvider>
     </WorkspaceStoreContext.Provider>,
   )

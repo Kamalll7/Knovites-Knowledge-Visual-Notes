@@ -47,6 +47,11 @@ export function hasNativeTextSelection(): boolean {
   return Boolean(selection && !selection.isCollapsed && selection.toString().length > 0)
 }
 
+/** Image files on a clipboard (by MIME; the import pipeline checks the real content). */
+export function clipboardImageFiles(data: DataTransfer | null): File[] {
+  return Array.from(data?.files ?? []).filter((file) => file.type.startsWith('image/'))
+}
+
 const NUDGE_STEP = 1
 const NUDGE_STEP_SHIFT = 10
 
@@ -167,9 +172,7 @@ export function useCanvasShortcuts(enabled: boolean, handlers: CanvasShortcutHan
         handlersRef.current.onPasteElements(payload)
         return
       }
-      const files = Array.from(event.clipboardData.files ?? []).filter((file) =>
-        file.type.startsWith('image/'),
-      )
+      const files = clipboardImageFiles(event.clipboardData)
       if (files.length > 0 && handlersRef.current.onPasteFiles) {
         event.preventDefault()
         handlersRef.current.onPasteFiles(files)

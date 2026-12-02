@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,10 +6,12 @@ import { ThemeProvider } from '@/app/ThemeProvider'
 import {
   CANVAS_SCHEMA_VERSION,
   createEmptyCanvas,
+  type CanvasImageElement,
   type CanvasJson,
   type CanvasTextElement,
 } from '@/domain/schema'
-import { CanvasWorkspace } from '@/features/canvas/CanvasWorkspace'
+import type { CanvasAssetPort } from '@/features/canvas/canvas-assets'
+import { CanvasWorkspace, type CanvasNotice } from '@/features/canvas/CanvasWorkspace'
 import { createPlainTextDoc } from '@/features/canvas/canvas-model'
 import { sortedElementIdsByZ } from '@/features/canvas/canvas-operations'
 
@@ -96,7 +98,12 @@ function selectNodes(...ids: string[]) {
 
 function renderWorkspace(
   doc: CanvasJson,
-  opts: { readOnly?: boolean; onSaveDoc?: (doc: CanvasJson) => Promise<boolean> } = {},
+  opts: {
+    readOnly?: boolean
+    onSaveDoc?: (doc: CanvasJson) => Promise<boolean>
+    assets?: CanvasAssetPort
+    onNotify?: (notice: CanvasNotice) => void
+  } = {},
 ) {
   return render(
     <ThemeProvider defaultTheme="dark">
@@ -107,6 +114,8 @@ function renderWorkspace(
         isHome={false}
         readOnly={opts.readOnly ?? false}
         onSaveDoc={opts.onSaveDoc}
+        assets={opts.assets}
+        onNotify={opts.onNotify}
       />
     </ThemeProvider>,
   )
@@ -583,3 +592,204 @@ describe('CanvasWorkspace canvas undo/redo [T4.7, FR-CVS-06]', () => {
     expect(undo()).toBe(true)
   })
 })
+
+describe('CanvasWorkspace image import [T4.8, FR-IMG-01, FR-IMG-02, FR-IMG-03]', () => {
+  beforeEach(() => {
+    capturedFlowProps.length = 0
+    viewportState.zoom = 1
+  })
+
+  const workspace = () => screen.getByTestId('canvas-workspace')
+  const gif = (w: number, h: number, name = 'a.gif', seed = 0) => {
+    const data = new Uint8Array(32)
+    data.set([...'GIF89a'].map((c) => c.charCodeAt(0)))
+    data.set([w & 255, w >> 8, h & 255, h >> 8], 6)
+    data[20] = seed
+    return new File([data], name, { type: 'image/gif' })
+  }
+  const svg = () =>
+    new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], 'x.svg', {
+      type: 'image/svg+xml',
+    })
+  const imagesOf = () =>
+    (
+      lastFlowProps()['nodes'] as Array<{
+        id: string
+        type: string
+        data: { element: CanvasImageElement }
+      }>
+    )
+      .filter((n) => n.type === 'canvasImage')
+      .map((n) => ({ id: n.id, ...n.data.element }))
+
+  function makePort() {
+    const stored = new Map<string, Blob>()
+    const port = {
+      load: vi.fn(async (path: string) => stored.get(path) ?? null),
+      save: vi.fn(async (path: string, blob: Blob) => {
+        stored.set(path, blob)
+        return { ok: true as const }
+      }),
+      copyFrom: vi.fn(async () => ({ ok: true as const })),
+    }
+    return { port, stored }
+  }
+
+  function pasteFiles(files: File[], target: EventTarget = document.body) {
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files, getData: () => '', types: ['Files'] },
+    })
+    act(() => {
+      target.dispatchEvent(event)
+    })
+    return event
+  }
+
+  it('the Image button opens the picker; chosen files become one undoable, selected image element', async () => {
+    const { port } = makePort()
+    renderWorkspace(twoNoteDoc(), { assets: port })
+    const input = screen.getByTestId('canvas-image-input') as HTMLInputElement
+    expect(input).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp,image/gif')
+    expect(input.multiple).toBe(true)
+    const click = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByTestId('canvas-tool-image'))
+    expect(click).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(document.body, { key: 'i' })
+    expect(click).toHaveBeenCalledTimes(2)
+
+    fireEvent.change(input, { target: { files: [gif(960, 540)] } })
+    await waitFor(() => expect(workspace()).toHaveAttribute('data-element-count', '3'))
+    expect(port.save).toHaveBeenCalledWith(
+      expect.stringMatching(/^assets\/[0-9a-f]{16}\.gif$/),
+      expect.any(Blob),
+    )
+    const [image] = imagesOf()
+    expect(image).toMatchObject({ w: 480, h: 270, nw: 960, nh: 540 })
+    expect(image!.asset).toBe(port.save.mock.calls[0]![0])
+    expect(workspace()).toHaveAttribute('data-selected-count', '1')
+    expect(workspace()).toHaveAttribute('data-importing', '0')
+
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+    expect(workspace()).toHaveAttribute('data-element-count', '2')
+  })
+
+  it('pasting image files adds them; SVG and unsupported files are rejected with a notice', async () => {
+    const { port } = makePort()
+    const onNotify = vi.fn()
+    renderWorkspace(twoNoteDoc(), { assets: port, onNotify })
+    const event = pasteFiles([gif(100, 50), svg()])
+    expect(event.defaultPrevented).toBe(true)
+    await waitFor(() => expect(workspace()).toHaveAttribute('data-element-count', '3'))
+    await waitFor(() => expect(onNotify).toHaveBeenCalledTimes(1))
+    expect(onNotify.mock.calls[0]![0]).toMatchObject({
+      variant: 'error',
+      description: expect.stringContaining('SVG'),
+    })
+    expect(port.save).toHaveBeenCalledTimes(1)
+  })
+
+  it('dropping several files cascades them from the drop point by 24 px as one step', async () => {
+    const { port } = makePort()
+    renderWorkspace(twoNoteDoc(), { assets: port })
+    const surface = screen.getByTestId('canvas-drop-target')
+    const files = [gif(200, 100, 'a.gif', 1), gif(200, 100, 'b.gif', 2)]
+    const dataTransfer = { files, types: ['Files'], dropEffect: 'none' }
+    const over = fireEvent.dragOver(surface, { dataTransfer })
+    expect(over).toBe(false) // default prevented → drop allowed
+    // jsdom has no DragEvent: a MouseEvent carries the drop coordinates.
+    const drop = new MouseEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 600,
+      clientY: 300,
+    })
+    Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
+    act(() => {
+      surface.dispatchEvent(drop)
+    })
+    expect(drop.defaultPrevented).toBe(true)
+    await waitFor(() => expect(workspace()).toHaveAttribute('data-element-count', '4'))
+    const [a, b] = imagesOf()
+    expect(b!.x - a!.x).toBe(24)
+    expect(b!.y - a!.y).toBe(24)
+    expect(a).toMatchObject({ x: 600 - 100, y: 300 - 50 })
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+    expect(workspace()).toHaveAttribute('data-element-count', '2')
+  })
+
+  it('pasting inside the text editor adds a separate image beside the edited box', async () => {
+    const { port } = makePort()
+    renderWorkspace(twoNoteDoc(), { assets: port })
+    const onNodeDoubleClick = lastFlowProps()['onNodeDoubleClick'] as (...args: unknown[]) => void
+    act(() => {
+      onNodeDoubleClick({}, { id: 'e_aaaaaaa1', type: 'canvasText' })
+    })
+    const editorDom = document.querySelector('.ProseMirror')!
+    const event = pasteFiles([gif(100, 100)], editorDom)
+    expect(event.defaultPrevented).toBe(true)
+    await waitFor(() => expect(workspace()).toHaveAttribute('data-element-count', '3'))
+    // Box e_aaaaaaa1 is at x 100, y 100, w 320 → image top-left at (100 + 320 + 24, 100).
+    expect(imagesOf()[0]).toMatchObject({ x: 444, y: 100, w: 100, h: 100 })
+    expect(workspace()).toHaveAttribute('data-editing-id', 'e_aaaaaaa1')
+    expect(liveEditorText()).toBe('note a0')
+  })
+
+  it('cross-node paste copies image assets into this page before the elements appear', async () => {
+    const { port } = makePort()
+    let release: () => void = () => {}
+    port.copyFrom.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true as const })
+        }),
+    )
+    renderWorkspace(twoNoteDoc(), { assets: port })
+    const payload = JSON.stringify({
+      knovites: 'canvas-clipboard',
+      version: 1,
+      sourceNodeId: '01JC8ZQ4M7X2K9T5VB3N6D8RHX',
+      elements: {
+        e_img00001: {
+          type: 'image',
+          x: 0,
+          y: 0,
+          w: 100,
+          h: 50,
+          z: 'a0',
+          asset: 'assets/3fa9c1d2e4b5a671.webp',
+          nw: 200,
+          nh: 100,
+          updatedAt: '2026-12-02T10:00:00Z',
+        },
+      },
+    })
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [], getData: (type: string) => (type === 'text/plain' ? payload : '') },
+    })
+    act(() => {
+      document.body.dispatchEvent(event)
+    })
+    expect(port.copyFrom).toHaveBeenCalledWith(
+      '01JC8ZQ4M7X2K9T5VB3N6D8RHX',
+      'assets/3fa9c1d2e4b5a671.webp',
+    )
+    expect(workspace()).toHaveAttribute('data-element-count', '2')
+    await act(async () => {
+      release()
+    })
+    await waitFor(() => expect(workspace()).toHaveAttribute('data-element-count', '3'))
+  })
+
+  it('read-only pages and pages without asset storage do not import', () => {
+    renderWorkspace(twoNoteDoc(), { readOnly: true, assets: makePort().port })
+    expect(screen.queryByTestId('canvas-image-input')).not.toBeInTheDocument()
+  })
+})
+
+function liveEditorText(): string {
+  return (
+    document.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }
+  ).editor.getText()
+}

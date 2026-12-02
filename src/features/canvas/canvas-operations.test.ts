@@ -10,6 +10,7 @@ import {
 import { createPlainTextDoc } from '@/features/canvas/canvas-model'
 import {
   CANVAS_PASTE_OFFSET,
+  addImageElements,
   IMAGE_RESIZE_POLICY,
   TEXT_RESIZE_POLICY,
   bringElementsForward,
@@ -477,5 +478,63 @@ describe('toggleTextElementsMark (FR-TXT-05) [T4.5]', () => {
   it('ignores images and unknown ids, and is a no-op without text targets', () => {
     const doc = docWith(false, false)
     expect(toggleTextElementsMark(doc, ['e_missing1', 'e_aaaaaaa3'], 'italic', NOW)).toBe(doc)
+  })
+})
+
+describe('addImageElements [T4.8, FR-IMG-01, FR-IMG-02, FR-IMG-03]', () => {
+  const imported = (n: number) => ({
+    asset: `assets/${String(n).padStart(16, '0')}.webp`,
+    nw: 1920,
+    nh: 1080,
+  })
+
+  it('adds images at min(nw, 480) wide, the first centered on the anchor, cascading corners by 24 px, on top', () => {
+    const doc = makeDoc()
+    const result = addImageElements(
+      doc,
+      [imported(1), { asset: 'assets/aaaaaaaaaaaaaaaa.png', nw: 200, nh: 100 }],
+      {
+        anchor: { x: 1000, y: 500 },
+        align: 'center',
+        now: LATER,
+      },
+    )
+    expect(result.newIds).toHaveLength(2)
+    const [a, b] = result.newIds.map((id) => result.doc.elements[id] as CanvasImageElement)
+    expect(a).toMatchObject({
+      type: 'image',
+      x: 760,
+      y: 365,
+      w: 480,
+      h: 270,
+      nw: 1920,
+      nh: 1080,
+      updatedAt: LATER,
+    })
+    expect(a!.asset).toBe('assets/0000000000000001.webp')
+    expect(b).toMatchObject({ x: 760 + 24, y: 365 + 24, w: 200, h: 100 })
+    expect(a!.alt).toBeUndefined()
+    const order = sortedElementIdsByZ(result.doc)
+    expect(order.slice(-2)).toEqual(result.newIds)
+    expect(doc.elements[result.newIds[0]!]).toBeUndefined() // input untouched
+  })
+
+  it('places images by their top-left corner beside a box', () => {
+    const result = addImageElements(makeDoc(), [imported(2)], {
+      anchor: { x: 300.4, y: 40.6 },
+      align: 'top-left',
+      now: LATER,
+    })
+    expect(result.doc.elements[result.newIds[0]!]).toMatchObject({ x: 300, y: 41 })
+  })
+
+  it('returns the same document when nothing is added', () => {
+    const doc = makeDoc()
+    expect(
+      addImageElements(doc, [], { anchor: { x: 0, y: 0 }, align: 'center', now: LATER }),
+    ).toEqual({
+      doc,
+      newIds: [],
+    })
   })
 })

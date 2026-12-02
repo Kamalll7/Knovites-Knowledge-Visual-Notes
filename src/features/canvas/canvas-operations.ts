@@ -11,6 +11,7 @@ import {
   type CanvasStyleToken,
   type CanvasTextElement,
 } from '@/domain/schema'
+import { initialImageSize } from '@/domain/image/image-input'
 import { generateCanvasElementId } from '@/features/canvas/canvas-model'
 import {
   isMarkOnWholeDoc,
@@ -333,6 +334,64 @@ export function duplicateCanvasElements(
 // ---------------------------------------------------------------------------------------------
 // Clipboard (internal copy/paste between elements and nodes)
 // ---------------------------------------------------------------------------------------------
+
+/** Offset between images added together (cascade from the drop point, `FR-IMG-02`). */
+export const IMAGE_CASCADE_OFFSET = 24
+
+export interface ImportedImage {
+  readonly asset: string
+  readonly nw: number
+  readonly nh: number
+}
+
+/**
+ * Adds imported images on top of the canvas as one edit (`FR-IMG-01`..`FR-IMG-03`): `min(nw, 480)`
+ * wide with the natural ratio; the first is centered on (or has its top-left corner at) the
+ * anchor, each next one's corner 24 px further down-right.
+ */
+export function addImageElements(
+  doc: CanvasJson,
+  images: ReadonlyArray<ImportedImage>,
+  options: {
+    readonly anchor: { readonly x: number; readonly y: number }
+    readonly align: 'center' | 'top-left'
+    readonly now?: string
+    readonly idFactory?: CanvasIdFactory
+  },
+): InsertResult {
+  if (images.length === 0) return { doc, newIds: [] }
+  const now = options.now ?? new Date().toISOString()
+  const idFactory = options.idFactory ?? generateCanvasElementId
+  const keys = safeKeysAbove(topZ(doc), images.length)
+  const existing = new Set(Object.keys(doc.elements))
+  const next = { ...doc.elements }
+  const newIds: string[] = []
+  // The first image is centered on (or starts at) the anchor; the rest cascade from its corner.
+  const first = initialImageSize(images[0]!.nw, images[0]!.nh)
+  const originX = options.align === 'center' ? options.anchor.x - first.w / 2 : options.anchor.x
+  const originY = options.align === 'center' ? options.anchor.y - first.h / 2 : options.anchor.y
+  images.forEach((image, index) => {
+    const id = idFactory(existing)
+    existing.add(id)
+    newIds.push(id)
+    const { w, h } = initialImageSize(image.nw, image.nh)
+    const offset = index * IMAGE_CASCADE_OFFSET
+    const element: CanvasImageElement = {
+      type: 'image',
+      x: Math.round(originX + offset),
+      y: Math.round(originY + offset),
+      w,
+      h,
+      z: keys[index]!,
+      asset: image.asset,
+      nw: image.nw,
+      nh: image.nh,
+      updatedAt: now,
+    }
+    next[id] = element
+  })
+  return { doc: withElements(next), newIds }
+}
 
 export const CANVAS_CLIPBOARD_MARKER = 'canvas-clipboard' as const
 export const CANVAS_CLIPBOARD_MIME = 'application/x-knovites-canvas+json' as const

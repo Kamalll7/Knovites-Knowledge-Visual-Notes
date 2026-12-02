@@ -81,8 +81,27 @@ export const en = {
     homeEmptyBody:
       'Your Home canvas is empty. No root canvas.json is written until you add your first note.',
     newTextDefault: 'New note',
+    addImage: 'Add image',
     emptyNotePlaceholder: 'Empty note…',
     imagePlaceholderTitle: 'Image asset',
+    image: {
+      loading: 'Loading image…',
+      missing: 'Image unavailable',
+      retry: 'Retry',
+      retryLabel: 'Retry loading image',
+      rejectedTitle: (n: number) => (n === 1 ? 'Image not added' : `${n} images not added`),
+      rejected: {
+        svg: 'SVG images are not supported.',
+        too_large: 'Images must be 25 MB or smaller.',
+        unsupported: 'Only PNG, JPEG, WebP, and GIF images are supported.',
+        decode_failed: 'The image could not be read.',
+      },
+      saveFailedTitle: 'Image not saved',
+      largeGifTitle: 'Large GIF added',
+      largeGifBody: 'GIFs over 10 MB are kept as they are and may slow down this canvas.',
+      copyFailedTitle: 'Some images could not be copied',
+      copyFailedBody: 'They show a placeholder; copy them again from their original page.',
+    },
     tools: {
       label: 'Canvas tools',
       select: 'Select',
