@@ -1,0 +1,137 @@
+import { renderHook } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  CANVAS_CLIPBOARD_MIME,
+  serializeCanvasClipboard,
+} from '@/features/canvas/canvas-operations'
+import { createPlainTextDoc } from '@/features/canvas/canvas-model'
+import {
+  isEditableTarget,
+  resolveCanvasShortcut,
+  useCanvasShortcuts,
+} from '@/features/canvas/useCanvasShortcuts'
+import { CANVAS_SCHEMA_VERSION, type CanvasJson } from '@/domain/schema'
+
+const key = (
+  k: string,
+  mods: Partial<Record<'ctrl' | 'meta' | 'shift' | 'alt', boolean>> = {},
+) => ({
+  key: k,
+  ctrlKey: Boolean(mods.ctrl),
+  metaKey: Boolean(mods.meta),
+  shiftKey: Boolean(mods.shift),
+  altKey: Boolean(mods.alt),
+})
+
+describe('resolveCanvasShortcut [T4.3, FR-CVS-02, FR-CVS-03]', () => {
+  it('maps delete, duplicate, escape, nudge, z-order, and tools', () => {
+    expect(resolveCanvasShortcut(key('Delete'))).toEqual({ type: 'delete' })
+    expect(resolveCanvasShortcut(key('Backspace'))).toEqual({ type: 'delete' })
+    expect(resolveCanvasShortcut(key('d', { ctrl: true }))).toEqual({ type: 'duplicate' })
+    expect(resolveCanvasShortcut(key('D', { meta: true }))).toEqual({ type: 'duplicate' })
+    expect(resolveCanvasShortcut(key('Escape'))).toEqual({ type: 'escape' })
+    expect(resolveCanvasShortcut(key('ArrowLeft'))).toEqual({ type: 'nudge', dx: -1, dy: 0 })
+    expect(resolveCanvasShortcut(key('ArrowDown', { shift: true }))).toEqual({
+      type: 'nudge',
+      dx: 0,
+      dy: 10,
+    })
+    expect(resolveCanvasShortcut(key(']'))).toEqual({ type: 'zorder', direction: 'forward' })
+    expect(resolveCanvasShortcut(key('['))).toEqual({ type: 'zorder', direction: 'backward' })
+    expect(resolveCanvasShortcut(key('h'))).toEqual({ type: 'tool', tool: 'hand' })
+    expect(resolveCanvasShortcut(key('t'))).toEqual({ type: 'tool', tool: 'text' })
+    expect(resolveCanvasShortcut(key('i'))).toEqual({ type: 'tool', tool: 'image' })
+  })
+
+  it('ignores browser shortcuts with modifiers', () => {
+    expect(resolveCanvasShortcut(key('t', { ctrl: true }))).toBeNull()
+    expect(resolveCanvasShortcut(key('c', { ctrl: true }))).toBeNull()
+    expect(resolveCanvasShortcut(key('Delete', { alt: true }))).toBeNull()
+  })
+
+  it('detects editable targets', () => {
+    const input = document.createElement('input')
+    const div = document.createElement('div')
+    div.setAttribute('contenteditable', 'true')
+    const inner = document.createElement('span')
+    div.appendChild(inner)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const button = document.createElement('button')
+    dialog.appendChild(button)
+    expect(isEditableTarget(input)).toBe(true)
+    expect(isEditableTarget(inner)).toBe(true)
+    expect(isEditableTarget(button)).toBe(true)
+    expect(isEditableTarget(document.body)).toBe(false)
+    expect(isEditableTarget(null)).toBe(false)
+  })
+})
+
+function clipboardEvent(type: 'copy' | 'paste', data: Record<string, string> = {}) {
+  const store = new Map(Object.entries(data))
+  const event = new Event(type, { bubbles: true, cancelable: true }) as ClipboardEvent
+  Object.defineProperty(event, 'clipboardData', {
+    value: {
+      getData: (t: string) => store.get(t) ?? '',
+      setData: (t: string, v: string) => store.set(t, v),
+      files: [],
+    },
+  })
+  return { event, store }
+}
+
+describe('useCanvasShortcuts clipboard [T4.3, FR-CVS-03]', () => {
+  const doc: CanvasJson = {
+    schema: CANVAS_SCHEMA_VERSION,
+    elements: {
+      e_aaaaaaa1: {
+        type: 'text',
+        x: 1,
+        y: 2,
+        w: 320,
+        z: 'a0',
+        style: { bg: 'auto', border: 'auto' },
+        content: createPlainTextDoc('hi'),
+        updatedAt: '2026-12-02T10:00:00Z',
+      },
+    },
+  }
+
+  it('writes the canvas payload on copy and parses it back on paste', () => {
+    const onPasteElements = vi.fn()
+    const raw = serializeCanvasClipboard('__root__', doc, ['e_aaaaaaa1'])
+    renderHook(() =>
+      useCanvasShortcuts(true, {
+        onAction: () => false,
+        onCopy: () => raw,
+        onPasteElements,
+      }),
+    )
+    const copy = clipboardEvent('copy')
+    document.body.dispatchEvent(copy.event)
+    expect(copy.event.defaultPrevented).toBe(true)
+    expect(copy.store.get(CANVAS_CLIPBOARD_MIME)).toBe(raw)
+
+    const paste = clipboardEvent('paste', { 'text/plain': raw })
+    document.body.dispatchEvent(paste.event)
+    expect(onPasteElements).toHaveBeenCalledTimes(1)
+    expect(Object.keys(onPasteElements.mock.calls[0]![0].elements)).toEqual(['e_aaaaaaa1'])
+  })
+
+  it('leaves paste into inputs and unrelated text untouched', () => {
+    const onPasteElements = vi.fn()
+    renderHook(() =>
+      useCanvasShortcuts(true, { onAction: () => false, onCopy: () => null, onPasteElements }),
+    )
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    const raw = serializeCanvasClipboard('__root__', doc, ['e_aaaaaaa1'])
+    const intoInput = clipboardEvent('paste', { 'text/plain': raw })
+    input.dispatchEvent(intoInput.event)
+    const plain = clipboardEvent('paste', { 'text/plain': 'just text' })
+    document.body.dispatchEvent(plain.event)
+    expect(onPasteElements).not.toHaveBeenCalled()
+    expect(plain.event.defaultPrevented).toBe(false)
+    input.remove()
+  })
+})

@@ -1,7 +1,8 @@
-import type { NodeProps } from '@xyflow/react'
+import { useKeyPress, type NodeProps, type ResizeParams } from '@xyflow/react'
 import { Image as ImageIcon } from 'lucide-react'
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CanvasImageElement, CanvasTextElement } from '@/domain/schema'
+import { useCanvasInteraction } from '@/features/canvas/canvas-interaction-context'
 import {
   isTipTapDocEmpty,
   type CanvasImageFlowNode,
@@ -12,19 +13,58 @@ import {
   resolveCanvasCardBgCss,
   resolveCanvasCardBorderCss,
 } from '@/features/canvas/canvas-tokens'
+import { TEXT_RESIZE_POLICY, type TextResizeMode } from '@/features/canvas/canvas-operations'
+import { ImageResizeHandles, TextResizeHandles } from '@/features/canvas/CanvasResizeHandles'
 import { StaticTextContent } from '@/features/canvas/StaticTextContent'
 import { en } from '@/i18n/en'
 
 export interface CanvasTextSurfaceProps {
   readonly elementId: string
   readonly element: CanvasTextElement
+  /** Live resize preview (logical width / scale) while a handle is dragged (`T4.3`). */
+  readonly previewWidth?: number
+  readonly previewScale?: number
 }
 
-export function CanvasTextSurface({ elementId, element }: CanvasTextSurfaceProps) {
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+export function CanvasTextSurface({
+  elementId,
+  element,
+  previewWidth,
+  previewScale,
+}: CanvasTextSurfaceProps) {
   const frameNone = isFrameNoneStyle(element.style)
   const isEmpty = useMemo(() => isTipTapDocEmpty(element.content), [element.content])
-  const scale = element.textScale !== undefined && element.textScale > 0 ? element.textScale : 1
-  const visualWidth = Math.round(element.w * scale)
+  const storedScale =
+    element.textScale !== undefined && element.textScale > 0 ? element.textScale : 1
+  const scale = previewScale ?? storedScale
+  const logicalWidth = previewWidth ?? element.w
+  const visualWidth = Math.round(logicalWidth * scale)
+  const outerRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+
+  // `transform: scale()` does not affect layout, so the outer box (and the React Flow wrapper the
+  // resize handles attach to) gets the scaled height explicitly. Only observed when scale !== 1.
+  useLayoutEffect(() => {
+    const outer = outerRef.current
+    const inner = innerRef.current
+    if (!outer || !inner) return
+    if (scale === 1) {
+      outer.style.height = ''
+      return
+    }
+    const sync = () => {
+      outer.style.height = `${Math.round(inner.offsetHeight * scale)}px`
+    }
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(sync)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [scale])
 
   const handleWheelCapture = (event: React.WheelEvent<HTMLDivElement>) => {
     const targetEl = event.target instanceof HTMLElement ? event.target : null
@@ -43,12 +83,14 @@ export function CanvasTextSurface({ elementId, element }: CanvasTextSurfaceProps
       data-testid={`canvas-text-node-${elementId}`}
       data-element-type="text"
       data-text-scale={scale}
+      ref={outerRef}
       className="relative"
       style={{ width: `${visualWidth}px` }}
     >
       <div
+        ref={innerRef}
         style={{
-          width: `${element.w}px`,
+          width: `${logicalWidth}px`,
           ...(scale !== 1
             ? {
                 transform: `scale(${scale})`,
@@ -85,10 +127,58 @@ export function CanvasTextSurface({ elementId, element }: CanvasTextSurfaceProps
   )
 }
 
+interface TextResizePreview {
+  readonly mode: TextResizeMode
+  readonly width: number
+}
+
 export const CanvasTextNode = memo(function CanvasTextNode({
   data,
+  selected,
 }: NodeProps<CanvasTextFlowNode>) {
-  return <CanvasTextSurface elementId={data.elementId} element={data.element} />
+  const { readOnly, commitTextResize } = useCanvasInteraction()
+  const [preview, setPreview] = useState<TextResizePreview | null>(null)
+  const { element, elementId } = data
+  const storedScale = element.textScale ?? 1
+
+  const handlePreview = useCallback((mode: TextResizeMode, width: number) => {
+    setPreview({ mode, width })
+  }, [])
+  const handleCommit = useCallback(
+    (mode: TextResizeMode, params: ResizeParams) => {
+      setPreview(null)
+      commitTextResize(elementId, mode, params)
+    },
+    [commitTextResize, elementId],
+  )
+
+  const previewWidth =
+    preview?.mode === 'reflow'
+      ? clamp(preview.width / storedScale, TEXT_RESIZE_POLICY.minW, TEXT_RESIZE_POLICY.maxW)
+      : undefined
+  const previewScale =
+    preview?.mode === 'scale'
+      ? clamp(preview.width / element.w, TEXT_RESIZE_POLICY.minScale, TEXT_RESIZE_POLICY.maxScale)
+      : undefined
+
+  return (
+    <>
+      {selected && !readOnly ? (
+        <TextResizeHandles
+          nodeId={elementId}
+          logicalWidth={element.w}
+          onPreview={handlePreview}
+          onCommit={handleCommit}
+        />
+      ) : null}
+      <CanvasTextSurface
+        elementId={elementId}
+        element={element}
+        previewWidth={previewWidth}
+        previewScale={previewScale}
+      />
+    </>
+  )
 })
 
 export interface CanvasImageSurfaceProps {
@@ -103,8 +193,7 @@ export function CanvasImageSurface({ elementId, element }: CanvasImageSurfacePro
     <div
       data-testid={`canvas-image-node-${elementId}`}
       data-element-type="image"
-      className="flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/85 p-4 text-center shadow-sm"
-      style={{ width: `${element.w}px`, height: `${element.h}px` }}
+      className="knovites-canvas-image flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/85 p-4 text-center shadow-sm"
     >
       <ImageIcon className="size-6 text-muted-foreground" aria-hidden="true" />
       <p className="mt-2 max-w-full truncate text-xs font-medium text-foreground">
@@ -119,6 +208,23 @@ export function CanvasImageSurface({ elementId, element }: CanvasImageSurfacePro
 
 export const CanvasImageNode = memo(function CanvasImageNode({
   data,
+  selected,
 }: NodeProps<CanvasImageFlowNode>) {
-  return <CanvasImageSurface elementId={data.elementId} element={data.element} />
+  const { readOnly, commitImageResize } = useCanvasInteraction()
+  const shiftHeld = useKeyPress('Shift')
+  const { elementId } = data
+  const handleCommit = useCallback(
+    (params: ResizeParams, lockAspectRatio: boolean) => {
+      commitImageResize(elementId, params, lockAspectRatio)
+    },
+    [commitImageResize, elementId],
+  )
+  return (
+    <>
+      {selected && !readOnly ? (
+        <ImageResizeHandles nodeId={elementId} shiftHeld={shiftHeld} onCommit={handleCommit} />
+      ) : null}
+      <CanvasImageSurface elementId={elementId} element={data.element} />
+    </>
+  )
 })
