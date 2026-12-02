@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/core'
 import { renderToReactElement } from '@tiptap/static-renderer/pm/react'
 import { Fragment, createElement, type ReactNode } from 'react'
 import { isAllowedHref, sanitizeEditorContent, type TipTapDoc } from '@/domain/schema'
+import { StaticCodeBlock } from '@/features/canvas/StaticCodeBlock'
 import { STATIC_TIPTAP_EXTENSIONS } from '@/features/canvas/tiptap-static-extensions'
 
 // WeakMap cache keyed by immutable TipTapDoc object reference (Syarat M4 wajib):
@@ -28,6 +29,19 @@ export function renderCachedTipTapDoc(doc: TipTapDoc): ReactNode {
     content: sanitized as JSONContent,
     extensions: STATIC_TIPTAP_EXTENSIONS,
     options: {
+      nodeMapping: {
+        codeBlock: ({ node, children }) => {
+          const raw: unknown = node.attrs['language']
+          return createElement(
+            StaticCodeBlock,
+            {
+              language: typeof raw === 'string' && raw.length > 0 ? raw : null,
+              code: node.textContent,
+            },
+            children,
+          )
+        },
+      },
       markMapping: {
         link: ({ mark, children }) => {
           const rawHref = typeof mark.attrs['href'] === 'string' ? mark.attrs['href'] : ''

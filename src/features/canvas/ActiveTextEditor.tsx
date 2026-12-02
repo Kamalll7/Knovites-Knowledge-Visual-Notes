@@ -2,11 +2,13 @@ import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { useEffect, useRef } from 'react'
 import { sanitizeEditorContent, type TipTapDoc } from '@/domain/schema'
+import { CodeBlockView } from '@/features/canvas/code-block-view'
 import { createStaticTipTapExtensions } from '@/features/canvas/tiptap-static-extensions'
 
 // Same MIT extension set as the static renderer so edit mode and static mode are identical
 // (`FR-TXT-08`); parse rules restrict pasted attributes to tokens / curated values (`FR-TXT-06`).
-const EDITOR_EXTENSIONS = createStaticTipTapExtensions()
+// The code block node view mirrors the static code block DOM (`FR-TXT-03`).
+const EDITOR_EXTENSIONS = [...createStaticTipTapExtensions(), CodeBlockView]
 
 export interface ActiveTextEditorProps {
   readonly elementId: string

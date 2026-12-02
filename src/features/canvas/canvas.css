@@ -1,6 +1,10 @@
 /* Knovites Canvas Rich-Text & Surface Styles (loaded lazily inside CanvasWorkspace chunk) */
 
 .knovites-canvas-richtext {
+  /* Mirrors TipTap's editor CSS (ligatures off keep caret positions exact) so static text renders
+     exactly like edit mode (FR-TXT-08). */
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0;
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.55;
@@ -301,6 +305,13 @@
 }
 
 /* The live editor shares every rich-text rule with the static renderer (parity). */
+/* React Flow sets `user-select: none` on the viewport; the live editor must allow text selection. */
+.knovites-editing-layer,
+.knovites-active-editor .ProseMirror {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .knovites-active-editor .ProseMirror {
   outline: none;
   white-space: pre-wrap;
@@ -314,8 +325,10 @@
   overflow-wrap: normal;
 }
 
+/* Edit ring drawn outside the card (same language as selection) so it never alters card pixels. */
 .knovites-canvas-card[data-editing='true'] {
-  box-shadow: 0 0 0 2px var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
   cursor: text;
 }
 
@@ -324,4 +337,77 @@
   top: 0;
   left: 0;
   pointer-events: auto;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   T4.5 — static code block wrapper (FR-TXT-03). Layout-neutral: margins move from <pre> to the
+   wrapper and the actions overlay is absolutely positioned, so static == edit (FR-TXT-08).
+   --------------------------------------------------------------------------------------------- */
+.knovites-canvas-richtext .knovites-code-block {
+  position: relative;
+  margin: 0 0 0.5rem 0;
+}
+
+.knovites-canvas-richtext .knovites-code-block:last-child {
+  margin-bottom: 0;
+}
+
+.knovites-canvas-richtext .knovites-code-block > pre {
+  margin: 0;
+}
+
+.knovites-code-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.knovites-code-block:hover .knovites-code-actions,
+.knovites-code-block:focus-within .knovites-code-actions {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knovites-code-actions {
+    transition: none;
+  }
+}
+
+.knovites-code-language {
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--fg-muted);
+}
+
+.knovites-code-copy {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background-color: var(--surface-1, var(--card));
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.knovites-code-copy:hover {
+  color: var(--fg);
+}
+
+.knovites-code-copy:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.knovites-code-copy svg {
+  width: 12px;
+  height: 12px;
 }

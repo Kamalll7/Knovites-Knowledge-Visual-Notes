@@ -38,6 +38,7 @@ import {
   findCanvasFont,
   parseFontSizePx,
 } from '@/features/canvas/canvas-fonts'
+import { CODE_BLOCK_LANGUAGES } from '@/features/canvas/code-languages'
 import { computeToolbarPlacement } from '@/features/canvas/toolbar-placement'
 import { en } from '@/i18n/en'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/ui/components/popover'
@@ -96,6 +97,7 @@ interface FormatState {
   readonly orderedList: boolean
   readonly blockquote: boolean
   readonly codeBlock: boolean
+  readonly codeLanguage: string | null
   readonly link: boolean
   readonly linkHref: string
   readonly align: 'left' | 'center' | 'right'
@@ -133,6 +135,7 @@ function readFormatState(editor: Editor): FormatState {
     orderedList: editor.isActive('orderedList'),
     blockquote: editor.isActive('blockquote'),
     codeBlock: editor.isActive('codeBlock'),
+    codeLanguage: str((editor.getAttributes('codeBlock') as Record<string, unknown>)['language']),
     link: editor.isActive('link'),
     linkHref: str(link['href']) ?? '',
     align,
@@ -163,13 +166,22 @@ function TokenSwatch({
   )
 }
 
-function LinkEditor({ editor, href }: { readonly editor: Editor; readonly href: string }) {
+function LinkEditor({
+  editor,
+  href,
+  onDone,
+}: {
+  readonly editor: Editor
+  readonly href: string
+  readonly onDone: () => void
+}) {
   const [value, setValue] = useState(href)
   const [error, setError] = useState(false)
   const apply = () => {
     const trimmed = value.trim()
     if (trimmed.length === 0) {
       editor.chain().focus().extendMarkRange('link').unsetLink().run()
+      onDone()
       return
     }
     if (!isAllowedHref(trimmed)) {
@@ -177,6 +189,7 @@ function LinkEditor({ editor, href }: { readonly editor: Editor; readonly href: 
       return
     }
     editor.chain().focus().extendMarkRange('link').setLink({ href: trimmed }).run()
+    onDone()
   }
   return (
     <form
@@ -208,7 +221,10 @@ function LinkEditor({ editor, href }: { readonly editor: Editor; readonly href: 
       <div className="flex justify-end gap-1.5">
         <button
           type="button"
-          onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}
+          onClick={() => {
+            editor.chain().focus().extendMarkRange('link').unsetLink().run()
+            onDone()
+          }}
           className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted"
         >
           {en.canvas.format.linkRemove}
@@ -242,6 +258,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
   textScale,
 }: TextFormatToolbarProps) {
   const state = useEditorState({ editor, selector: ({ editor: e }) => readFormatState(e) })
+  const [linkOpen, setLinkOpen] = useState(false)
   const chain = () => editor.chain().focus()
   const sizePx = parseFontSizePx(state.fontSize)
   const setSize = (px: number) => {
@@ -548,7 +565,28 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
       >
         <SquareCode />
       </ToolButton>
-      <Popover>
+      {state.codeBlock ? (
+        <select
+          aria-label={en.canvas.code.language}
+          data-testid="canvas-format-code-language"
+          value={state.codeLanguage ?? 'plaintext'}
+          onChange={(event) =>
+            chain().updateAttributes('codeBlock', { language: event.target.value }).run()
+          }
+          className={cn(SELECT_CLASS, 'w-[104px]')}
+        >
+          {CODE_BLOCK_LANGUAGES.map((language) => (
+            <option key={language.id} value={language.id}>
+              {language.label}
+            </option>
+          ))}
+          {state.codeLanguage &&
+          !CODE_BLOCK_LANGUAGES.some((language) => language.id === state.codeLanguage) ? (
+            <option value={state.codeLanguage}>{state.codeLanguage}</option>
+          ) : null}
+        </select>
+      ) : null}
+      <Popover open={linkOpen} onOpenChange={setLinkOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -565,7 +603,12 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
           </button>
         </PopoverTrigger>
         <PopoverContent align="center" className="w-auto p-3">
-          <LinkEditor key={state.linkHref} editor={editor} href={state.linkHref} />
+          <LinkEditor
+            key={state.linkHref}
+            editor={editor}
+            href={state.linkHref}
+            onDone={() => setLinkOpen(false)}
+          />
         </PopoverContent>
       </Popover>
       <ToolButton
