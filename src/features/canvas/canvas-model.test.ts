@@ -9,6 +9,7 @@ import {
   addTextElementToCanvas,
   canvasDocToFlowNodes,
   createPlainTextDoc,
+  decorateFlowNodes,
   updateTextElementContent,
 } from '@/features/canvas/canvas-model'
 
@@ -104,5 +105,70 @@ describe('canvas-model pure mapping & immutable updates [T4.2, FR-CVS-01, FR-TXT
     if (elBefore.type === 'text') {
       expect(elBefore.content.content?.[0]?.content?.[0]?.text).toBe('First box')
     }
+  })
+})
+
+describe('canvas-model node reference stability [T4.4, FR-CVS-04, FR-CVS-08]', () => {
+  function twoBoxes(): { doc: CanvasJson; a: string; b: string } {
+    const first = addTextElementToCanvas(createEmptyCanvas(), { x: 0, y: 0, text: 'A', now: NOW })
+    const second = addTextElementToCanvas(first.doc, { x: 400, y: 0, text: 'B', now: NOW })
+    return { doc: second.doc, a: first.elementId, b: second.elementId }
+  }
+
+  const NO_DECOR = {
+    selected: new Set<string>(),
+    positions: new Map(),
+    sizes: new Map(),
+    measured: new Map(),
+    editingId: null,
+  }
+
+  it('reuses node objects for elements whose reference and z order did not change', () => {
+    const { doc, a, b } = twoBoxes()
+    const before = canvasDocToFlowNodes(doc)
+    const edited = updateTextElementContent(doc, a, createPlainTextDoc('A2'), NOW)
+    const after = canvasDocToFlowNodes(edited)
+    expect(after.find((n) => n.id === b)).toBe(before.find((n) => n.id === b))
+    expect(after.find((n) => n.id === a)).not.toBe(before.find((n) => n.id === a))
+  })
+
+  it('updateTextElementContent is a no-op for structurally equal content', () => {
+    const { doc, a } = twoBoxes()
+    const el = doc.elements[a]!
+    const same = el.type === 'text' ? JSON.parse(JSON.stringify(el.content)) : null
+    expect(updateTextElementContent(doc, a, same, '2026-12-02T00:00:00Z')).toBe(doc)
+  })
+
+  it('decorates with measured size, selection, and edit flags while keeping stable references', () => {
+    const { doc, a, b } = twoBoxes()
+    const base = canvasDocToFlowNodes(doc)
+    const measuredA = { width: 320, height: 90 }
+    const decor = {
+      ...NO_DECOR,
+      selected: new Set([a]),
+      measured: new Map([[a, measuredA]]),
+      editingId: a,
+    }
+    const first = decorateFlowNodes(base, decor)
+    const nodeA = first.find((n) => n.id === a)!
+    expect(nodeA.measured).toBe(measuredA)
+    expect(nodeA.selected).toBe(true)
+    expect(nodeA.dragHandle).toBe('.knovites-drag-handle')
+    expect(nodeA.type === 'canvasText' && nodeA.data.isEditing).toBe(true)
+    // Undecorated nodes pass through unchanged.
+    expect(first.find((n) => n.id === b)).toBe(base.find((n) => n.id === b))
+
+    // Same inputs (new Set/Map instances, same entries) → same node objects (no React Flow remeasure).
+    const second = decorateFlowNodes(base, {
+      ...decor,
+      selected: new Set([a]),
+      measured: new Map([[a, measuredA]]),
+    })
+    expect(second.find((n) => n.id === a)).toBe(nodeA)
+
+    // A changed input produces a new object.
+    const third = decorateFlowNodes(base, { ...decor, editingId: null })
+    expect(third.find((n) => n.id === a)).not.toBe(nodeA)
+    expect(third.find((n) => n.id === a)!.dragHandle).toBeUndefined()
   })
 })
