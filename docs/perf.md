@@ -177,3 +177,17 @@ Diukur 2026-12-22 di Node dengan `KNOVITES_PERF=1 pnpm exec vitest run src/domai
 Kasus terakhir sedikit di atas target pada data sintetis ini. Pencarian berjalan di worker, jadi ketikan tidak tertahan.
 
 Bundle (gzip): awal 279.77 KB dari 600 KB, worker pencarian 6.27 KB.
+
+## 10. Impor dari GitHub sungguhan (`T6.11`, `FR-SYNC-02`)
+
+Diukur 2026-12-22 dengan build produksi, 220 node (440 file), koneksi rumah, waktu jawab API median 441 ms.
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Peta tampil | 42,0 dtk | 36,3 dtk |
+| Semua isi bisa dicari | 110,2 dtk | 67,9 dtk |
+| Permintaan ke GitHub | 452 | 452 |
+
+- Perubahannya: unduhan kanvas di latar belakang memakai 6 jalur, bukan 3. Selisih "Peta tampil" hanya variasi jaringan.
+- Tidak ada jawaban 403 atau 429. Batasnya 5.000 permintaan per jam.
+- Biaya utamanya satu permintaan per file. Pengambilan massal lewat GraphQL (ditunda di FR-SYNC-02) bisa memangkasnya bila impor besar terasa lambat. Impor hanya terjadi sekali per perangkat, setelahnya hanya file yang berubah.

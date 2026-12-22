@@ -90,8 +90,12 @@ Format entri:
   9. **Order kembar:** `reorderNode` memberi kunci baru hanya pada sibling yang terdampak. Tetap `order_collision` bila sibling yang harus berubah adalah node read-only.
   10. **`Ctrl/Cmd+S` tanpa koneksi** menyimpan edit yang tertunda dan memberi tahu bahwa catatan hanya ada di browser.
   11. Tombol "Open sample node" di peta kosong diganti pilihan sambutan (FR-ONB-01). Tautan "Sample Node" di bar atas masih ada sampai M7.
-- Belum terbukti: `permissions.push` di `GET /repos` mungkin menggambarkan hak pengguna, bukan hak token. Bila token ternyata hanya bisa membaca, kegagalan baru muncul saat push pertama (403) dengan pesan yang sesuai. Diperiksa di T6.11.
-- Perlu keputusan pemilik: tidak. Yang dibutuhkan untuk T6.11 adalah repo privat kosong beserta tokennya.
+- Terbukti di T6.11: `permissions.push` di `GET /repos` menggambarkan hak pengguna, bukan hak token (`true` untuk repo yang tokennya hanya bisa membaca). Karena itu pemeriksaan koneksi juga membuat blob yang kosong atau yang isinya sudah ada. Ini tidak mengubah branch mana pun.
+- Bug yang ditemukan T6.11 dan sudah diperbaiki: bila dua perangkat memperbarui ref pada saat yang nyaris sama, GitHub menjawab 422 "Reference cannot be updated", bukan "Update is not a fast forward". Sync dulu berhenti dengan error permanen, kini menarik perubahan lalu mencoba lagi.
+- Bug yang ditemukan T6.11 dan sudah diperbaiki: node yang `node.json`-nya dirusak di GitHub mendapat ID baru di layar, sehingga halaman yang terbuka hilang dan link ke sana putus. Kini ID terakhir yang dikenal dipertahankan.
+- Hasil lain dari T6.11: 60 pembacaan ref tepat setelah push tidak pernah basi, jadi tidak ada penanganan khusus. Impor 220 node diukur di `docs/perf.md` §10.
+- Belum diuji di GitHub sungguhan: penolakan tulis (403) untuk token yang hanya bisa membaca. Perilakunya mengikuti dokumentasi dan diuji dengan fake.
+- Perlu keputusan pemilik: tidak.
 
 ### 2026-12-22 — Pencarian dan link silang (M5)
 - Task: T5.1, T5.2, T5.3 / FR-SRC-01 sampai 04, FR-LNK-01 sampai 03

@@ -61,3 +61,12 @@ Dijalankan di akhir M6 dan M8 memakai repo privat sementara dan fine-grained tok
 4. Edit `node.json` manual di GitHub dengan JSON rusak: node ditandai corrupt dan tidak ditimpa.
 5. Repo dengan lebih dari 200 node: initial pull selesai tanpa kena rate limit.
 6. Putus jaringan di tengah push: tidak ada commit setengah jadi, push berikutnya pulih.
+
+Keenam skenario, ditambah dua browser yang push bersamaan, diotomatiskan di `e2e/real-github.qa.ts` (tidak ikut CI). Repo harus privat dan namanya berakhiran `-test`. Token hanya dibaca dari environment, dan trace dimatikan karena bisa memuat token:
+
+```
+pnpm build
+KNOVITES_QA_REPO=pemilik/nama-test KNOVITES_QA_TOKEN=... pnpm exec playwright test -c playwright.real.config.ts
+```
+
+Skenario 1 hanya berjalan pada repo yang masih kosong, jadi jalankan lebih dulu dengan `-g "1. an empty"`. Skenario lain membuat branch `qa-...` sendiri di repo uji.
