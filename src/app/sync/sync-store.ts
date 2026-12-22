@@ -475,6 +475,7 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
       },
 
       connect: async ({ initialize, localNotes, ...connection }) => {
+        if (role !== 'writer') return { ok: false, problem: 'read-only-tab' }
         await interrupt()
         if (localNotes === 'add' && !(await summarizeLocalData(db)).complete) {
           // Parts of these notes exist only in the other repository and cannot be sent from here.
@@ -515,6 +516,7 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
       },
 
       disconnect: async ({ removeNotes }) => {
+        if (role !== 'writer') return
         await interrupt()
         await removeConnection(db)
         attach(null)

@@ -193,6 +193,7 @@ export const en = {
         'The file knovites.json in this repository is damaged. Knovites will not overwrite it.',
       network: 'GitHub could not be reached. Check your connection and try again.',
       'rate-limit': 'GitHub allows no more requests for now. Try again later.',
+      'read-only-tab': 'This tab is read-only. Use the tab that can edit, or take over first.',
       'incomplete-notes': 'Some notes in this browser are incomplete and cannot be added.',
       unknown: 'Something unexpected went wrong. Try again.',
     },

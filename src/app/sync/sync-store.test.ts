@@ -324,12 +324,16 @@ describe('when to sync [T6.6, T6.7, FR-SYNC-01, FR-SYNC-04, FR-SYNC-06, FR-SYNC-
   })
 
   it('a read-only tab never syncs', async () => {
-    const { controller, sync, device } = await setup(github, { connected: true })
+    const { controller, sync, input, device } = await setup(github, { connected: true })
     await controller.start('readonly')
     await device.add('PWN')
     const requests = github.requests.length
     await sync().syncNow()
     expect(github.requests).toHaveLength(requests)
+    expect(await sync().connect(input())).toEqual({ ok: false, problem: 'read-only-tab' })
+    await sync().disconnect({ removeNotes: true })
+    expect(device.paths()).toEqual(['pwn'])
+    expect(await loadConnection(device.db)).not.toBeNull()
   })
 
   it('keeps tokens and note text out of the log', async () => {

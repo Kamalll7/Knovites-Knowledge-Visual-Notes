@@ -195,7 +195,10 @@ export function App({ workspaceStore }: AppProps) {
       const loaded =
         !store.getState().hydrated || !isReadOnly ? store.getState().hydrate() : Promise.resolve()
       // Sync works on top of the loaded notes, and only in the tab that may write.
-      void loaded.then(() => (active ? sync?.start(role) : undefined))
+      void loaded
+        .then(() => (active ? sync?.start(role) : undefined))
+        // The storage banner explains the failure; the map must still offer what works.
+        .catch(() => sync?.store.setState({ ready: true }))
     })
 
     return () => {

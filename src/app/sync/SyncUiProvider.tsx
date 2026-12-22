@@ -43,11 +43,15 @@ export function SyncUiProvider({ children }: { readonly children: ReactNode }) {
       })
     }
     return {
-      openConnect: () => open('connect'),
+      openConnect: () => {
+        if (workspace?.getState().isReadOnlyTab) {
+          notify({ title: en.connect.problem['read-only-tab'], variant: 'warning' })
+        } else open('connect')
+      },
       openPanel: () => open('panel'),
       openConflicts: () => open('conflicts'),
     }
-  }, [])
+  }, [notify, workspace])
   const close = useCallback(() => setSurface(null), [])
 
   const shown = surface === 'conflicts' && !hasConflicts ? null : surface

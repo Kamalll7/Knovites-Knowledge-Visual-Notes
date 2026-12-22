@@ -14,6 +14,7 @@ export type ConnectProblem =
   | 'network'
   | 'rate-limit'
   | 'incomplete-notes'
+  | 'read-only-tab'
   | 'unknown'
 
 export type RepoCheck =
