@@ -1,7 +1,12 @@
 // Dexie's live queries need a global IndexedDB, so this import has to come first.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSyncController, selectSyncStatus, type ConnectInput } from '@/app/sync/sync-store'
+import {
+  createSyncController,
+  selectSyncStatus,
+  type ConnectInput,
+  type SyncEvent,
+} from '@/app/sync/sync-store'
 import { loadConnection, removeConnection } from '@/storage'
 import { parseRepoInput } from '@/sync/connect'
 import { FakeGitHub } from '@/testing/fake-github'
@@ -292,7 +297,8 @@ describe('when to sync [T6.6, T6.7, FR-SYNC-01, FR-SYNC-04, FR-SYNC-06, FR-SYNC-
   }, 10_000)
 
   it('holds everything on a conflict and sends the result after the decision', async () => {
-    const { sync, device, settled } = await setup(github, { connected: true })
+    const { controller, sync, device, settled } = await setup(github, { connected: true })
+    const { store } = controller
     const other = await createSyncDevice(github)
     const id = await device.add('PWN')
     await device.write(id, E1, 'one')
@@ -301,13 +307,21 @@ describe('when to sync [T6.6, T6.7, FR-SYNC-01, FR-SYNC-04, FR-SYNC-06, FR-SYNC-
     await other.write(id, E1, 'theirs')
     await other.push()
     await device.write(id, E1, 'mine')
+    // Like the UI, which takes each event as soon as it appears.
+    const events: SyncEvent[] = []
+    const stop = store.subscribe(({ event }) => {
+      if (!event) return
+      events.push(event)
+      store.getState().clearEvent()
+    })
     const synced = sync().syncNow()
     // Never "synced" between the request and the start of the transfer.
     expect(selectSyncStatus(sync())).toBe('syncing')
     await synced
     await settled('conflict')
     expect((await sync().loadLog()).map((entry) => entry.code)).toContain('sync_conflict')
-    expect(sync().event).toEqual({ kind: 'conflict', count: 1 })
+    expect(events).toEqual([{ kind: 'conflict', count: 1 }])
+    stop()
     await sync().syncNow()
     expect(github.files()['pwn/canvas.json']).toContain('theirs')
     const [conflict] = sync().conflicts

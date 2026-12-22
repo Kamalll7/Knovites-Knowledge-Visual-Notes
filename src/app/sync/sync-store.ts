@@ -306,7 +306,7 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
       )
     }
     if (pull.conflicts.length > 0) {
-      set({ event: { kind: 'conflict', count: pull.conflicts.length } })
+      // The event itself comes once at the end of the run, see `execute`.
       await log('warn', 'sync_conflict', `${pull.conflicts.length} to decide`)
     } else if (pull.changed) set({ event: { kind: 'pulled' } })
     if (pull.changed) await log('info', 'sync_pulled', '')
@@ -364,7 +364,7 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
       if (!isAbortError(error)) await fail(error)
     } finally {
       const conflicts = await refreshBase().catch(() => get().conflicts)
-      if (conflicts.length > 0 && get().event === null) {
+      if (conflicts.length > 0 && get().event?.kind !== 'needs-attention') {
         set({ event: { kind: 'conflict', count: conflicts.length } })
       }
       current = null
