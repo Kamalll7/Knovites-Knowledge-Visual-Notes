@@ -6,8 +6,8 @@ import type { EditorView } from '@tiptap/pm/view'
  * and reach ProseMirror through the asynchronous `selectionchange` event; when the next key arrives
  * first (fast typing, or keys queued behind a busy main thread) ProseMirror would act on the old
  * selection, so `End` + `Enter` after selecting a line would delete that line. The same goes for focus
- * moving to the toolbar: the format would miss the text just selected. Call before a key is handled and
- * when the editor loses focus.
+ * moving to the toolbar: the format would miss the text just selected. Call before a key is handled,
+ * before a format is applied, and when the editor loses focus.
  */
 export function syncPendingDomSelection(view: EditorView): void {
   const { selection } = view.state

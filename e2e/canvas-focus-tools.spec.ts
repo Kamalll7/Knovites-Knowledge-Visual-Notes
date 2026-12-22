@@ -54,27 +54,37 @@ test.describe('Canvas focus and tools [M4 close, FR-CVS-01, FR-CVS-02, FR-TXT-01
     await openSeededHome(page)
   })
 
-  test('a font picked right after selecting text applies to that text', async ({ page }) => {
-    await page.getByTestId(`canvas-text-node-${TEXT_ID}`).dblclick()
-    const editor = page.getByTestId(`canvas-editor-${TEXT_ID}`)
-    await expect(editor).toBeFocused()
-    await page.keyboard.press('Control+End')
-    // One task, so the browser cannot report the new selection before focus moves.
-    const selected = await page.evaluate(() => {
-      const selection = document.getSelection()!
-      selection.modify('extend', 'backward', 'word')
-      const text = selection.toString()
-      const select = document.querySelector<HTMLSelectElement>(
-        '[data-testid="canvas-format-font"]',
-      )!
-      select.focus()
-      select.value = 'lora'
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-      return text
+  for (const via of ['font picker', 'bold button'] as const) {
+    test(`a format from the ${via} right after selecting text applies to that text`, async ({
+      page,
+    }) => {
+      await page.getByTestId(`canvas-text-node-${TEXT_ID}`).dblclick()
+      const editor = page.getByTestId(`canvas-editor-${TEXT_ID}`)
+      await expect(editor).toBeFocused()
+      await expect(page.getByTestId('canvas-format-font')).toBeVisible()
+      await page.keyboard.press('Control+End')
+      // One task, so the browser cannot report the new selection before the format is applied.
+      const selected = await page.evaluate((useFont) => {
+        const selection = document.getSelection()!
+        selection.modify('extend', 'backward', 'word')
+        const text = selection.toString()
+        if (useFont) {
+          const select = document.querySelector<HTMLSelectElement>(
+            '[data-testid="canvas-format-font"]',
+          )!
+          select.focus()
+          select.value = 'lora'
+          select.dispatchEvent(new Event('change', { bubbles: true }))
+        } else {
+          document.querySelector<HTMLElement>('[aria-label^="Bold"]')!.click()
+        }
+        return text
+      }, via === 'font picker')
+      expect(selected).not.toBe('')
+      const formatted = via === 'font picker' ? 'span[style*="Lora"]' : 'strong'
+      await expect(editor.locator(formatted).last()).toHaveText(selected)
     })
-    expect(selected).not.toBe('')
-    await expect(editor.locator('span[style*="Lora"]')).toHaveText(selected)
-  })
+  }
 
   test('typing continues in the note after picking a color, a highlight, or a link', async ({
     page,
