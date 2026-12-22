@@ -3,13 +3,16 @@ import type { ElementConflict } from '@/domain/merge/merge-canvas'
 
 export type ConflictChoice = 'mine' | 'theirs' | 'both'
 
-/** Offset of the second copy, so that both are visible. */
-const COPY_OFFSET = 24
+const COPY_GAP = 24
 export const CONFLICT_COPY_ALT = 'Conflict copy'
 
-/** The marker stays inside the file format: a border colour for text, the alt text for images. */
-function asCopy(element: CanvasElement, now: string): CanvasElement {
-  const place = { x: element.x + COPY_OFFSET, y: element.y + COPY_OFFSET, updatedAt: now }
+/**
+ * Both versions can be read at once: the copy goes to the right of the user's element. The marker
+ * stays inside the file format: a border colour for text, the alt text for images.
+ */
+function asCopy(element: CanvasElement, mine: CanvasElement, now: string): CanvasElement {
+  const width = mine.w * (mine.type === 'text' ? (mine.textScale ?? 1) : 1)
+  const place = { x: Math.round(mine.x + width) + COPY_GAP, y: mine.y, updatedAt: now }
   return element.type === 'text'
     ? { ...element, ...place, style: { ...element.style, border: 'warning' } }
     : { ...element, ...place, alt: CONFLICT_COPY_ALT }
@@ -29,9 +32,10 @@ export function applyConflictToCanvas(
   if (!theirs) {
     if (choice === 'theirs') delete elements[elementId]
   } else if (choice === 'both' && elements[elementId]) {
+    const mine = elements[elementId]
     let id = newElementId()
     while (elements[id]) id = newElementId()
-    elements[id] = asCopy(theirs, now)
+    elements[id] = asCopy(theirs, mine, now)
   } else {
     elements[elementId] = theirs
   }
