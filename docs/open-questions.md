@@ -87,6 +87,7 @@ Format entri:
   7. **Broken link** hanya menyimpan ID, jadi ditampilkan sebagai "Deleted node" dengan label atau ID-nya.
   8. **Backlink** dihitung dari `node.links` dan dari link `knovites:` di teks kanvas, sama dengan busur di peta.
 - Bug yang ditemukan dan diperbaiki: dialog Radix mengembalikan fokus lewat timer, sehingga huruf pertama yang diketik setelah menutup dialog bisa hilang. Dialog baru memakai `useReturnFocus`.
+- Bug M4 yang ditemukan oleh CI M5 dan diperbaiki: jika fokus pindah ke toolbar sebelum browser melaporkan seleksi baru, format tidak kena ke teks yang baru dipilih. Editor kini membaca seleksi terakhir saat kehilangan fokus (`syncPendingDomSelection`).
 - Belum dikerjakan: T5.4 (P1), yaitu mention `[[` dan filter `type:`/`tag:`, sesuai keputusan pemilik 2026-12-22.
 - Perlu keputusan pemilik: tidak.
 
