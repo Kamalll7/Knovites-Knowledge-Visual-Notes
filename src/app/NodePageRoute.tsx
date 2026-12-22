@@ -1,14 +1,20 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
-import type { AssetOperationResult, LoadedPageCanvas } from '@/app/store'
+import type { AssetOperationResult, LoadedPageCanvas, StoreOperationResult } from '@/app/store'
 import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
 import { createEmptyCanvas, type CanvasJson } from '@/domain/schema'
+import type { TreeNode } from '@/domain/tree'
 // Type-only imports: the canvas feature itself stays in the lazy chunk.
 import type { CanvasAssetPort, CanvasAssetResult } from '@/features/canvas/canvas-assets'
 import type { CanvasNotice } from '@/features/canvas/CanvasWorkspace'
+import type { NodePageActions } from '@/features/page/node-page-actions'
 import { NodePageCanvasSkeleton, NodePageShell } from '@/features/page/NodePageShell'
-import { resolveNodePageView, type NodePageSaveStatus } from '@/features/page/page-helpers'
+import {
+  latestTimestamp,
+  resolveNodePageView,
+  type NodePageSaveStatus,
+} from '@/features/page/page-helpers'
 
 const LazyCanvasWorkspace = lazy(() => import('@/features/canvas/CanvasWorkspace'))
 
@@ -34,6 +40,9 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
   const loadPageAsset = useWorkspaceStore((s) => s.loadPageAsset)
   const savePageAsset = useWorkspaceStore((s) => s.savePageAsset)
   const copyPageAsset = useWorkspaceStore((s) => s.copyPageAsset)
+  const createNode = useWorkspaceStore((s) => s.createNode)
+  const renameNode = useWorkspaceStore((s) => s.renameNode)
+  const updateNodeMeta = useWorkspaceStore((s) => s.updateNodeMeta)
   const { notify } = useToast()
 
   const view = useMemo(
@@ -48,6 +57,8 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
   const [canvasSaveStatus, setCanvasSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>(
     'idle',
   )
+
+  const [savedDoc, setSavedDoc] = useState<{ nodeId: string; doc: CanvasJson } | null>(null)
 
   const shouldLoadFromStorage = view.kind === 'home' || view.kind === 'node'
   const activeNodeId = shouldLoadFromStorage ? view.nodeId : null
@@ -78,6 +89,9 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
 
     return () => {
       cancelled = true
+      // Never reuse this copy: edits made since are only in storage. Going back to this node before
+      // the next one has loaded would otherwise reopen the old content, and saving would keep it.
+      setLoadedState(null)
     }
   }, [activeNodeId, loadPageCanvas])
 
@@ -103,6 +117,7 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
     async (nextDoc: CanvasJson): Promise<boolean> => {
       if (activeNodeId === null || isReadOnly) return false
       const result = await savePageCanvas(activeNodeId, nextDoc)
+      if (result.ok) setSavedDoc({ nodeId: activeNodeId, doc: nextDoc })
       return result.ok
     },
     [activeNodeId, isReadOnly, savePageCanvas],
@@ -146,6 +161,47 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
         ? 'lazy-empty'
         : 'idle'
 
+  const childNodes = useMemo<readonly TreeNode[]>(() => {
+    const ids =
+      view.kind === 'home' ? tree.rootIds : view.kind === 'node' ? view.node.childrenIds : []
+    return ids.flatMap((id) => tree.nodes[id] ?? [])
+  }, [tree, view])
+
+  const canvasUpdatedAt = useMemo(() => {
+    const doc = savedDoc?.nodeId === activeNodeId ? savedDoc.doc : loadedCanvas?.doc
+    return latestTimestamp(Object.values(doc?.elements ?? {}).map((el) => el.updatedAt))
+  }, [activeNodeId, loadedCanvas, savedDoc])
+
+  // Home has no editable metadata; adding a top-level node does not touch its canvas file, so an
+  // unreadable Home canvas does not block it.
+  const canAddChild =
+    view.kind === 'home'
+      ? !isReadOnlyTab && storageError === null
+      : view.kind === 'node' && !isReadOnly
+  const canEditMeta = view.kind === 'node' && !isReadOnly
+  const actions = useMemo<Partial<NodePageActions>>(() => {
+    if (activeNodeId === null) return {}
+    const nodeId = activeNodeId
+    const toResult = (result: StoreOperationResult) =>
+      result.ok ? ({ ok: true } as const) : ({ ok: false, message: result.message } as const)
+    return {
+      ...(canEditMeta
+        ? {
+            rename: async (title) => toResult(await renameNode({ nodeId, title })),
+            updateMeta: async (patch) => toResult(await updateNodeMeta({ nodeId, ...patch })),
+          }
+        : {}),
+      ...(canAddChild
+        ? {
+            addChild: async (title, type) =>
+              toResult(
+                await createNode({ title, type, parentId: view.kind === 'home' ? null : nodeId }),
+              ),
+          }
+        : {}),
+    }
+  }, [activeNodeId, canAddChild, canEditMeta, createNode, renameNode, updateNodeMeta, view.kind])
+
   const sampleDoc = useMemo(() => createEmptyCanvas(), [])
 
   const canvasSlot =
@@ -185,6 +241,9 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
       corrupt={targetCorrupt}
       newerSchemaVersion={targetNewerSchema}
       canvasSlot={canvasSlot}
+      canvasUpdatedAt={canvasUpdatedAt}
+      childNodes={childNodes}
+      actions={actions}
     />
   )
 }

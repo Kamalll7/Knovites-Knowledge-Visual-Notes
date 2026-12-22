@@ -7,7 +7,8 @@ import {
   useState,
   type FormEvent,
 } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
+import { readMapFocusState } from '@/app/map-focus'
 import { useMapOrientationPreference } from '@/app/map-preferences'
 import { getPageRouteForNode } from '@/app/store'
 import { useTheme } from '@/app/theme-context'
@@ -64,6 +65,7 @@ export function MapRoute() {
   const { resolvedTheme } = useTheme()
   const { orientation, setOrientation } = useMapOrientationPreference()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const viewportRef = useRef<MapViewportHandle | null>(null)
   const minimapRef = useRef<MapMinimapHandle | null>(null)
@@ -71,7 +73,9 @@ export function MapRoute() {
     transform: CameraTransform
     viewport: { width: number; height: number }
   } | null>(null)
-  const [focusId, setFocusId] = useState<string>(MAP_ROOT_ID)
+  const [focusId, setFocusId] = useState<string>(
+    () => readMapFocusState(location.state) ?? MAP_ROOT_ID,
+  )
   const [viewMode, setViewMode] = useState<MapViewMode>('map')
   const [expandedOverflowParentIds, setExpandedOverflowParentIds] = useState<ReadonlySet<string>>(
     () => new Set(),

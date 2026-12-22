@@ -49,6 +49,7 @@ test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
       'aria-current',
       'page',
     )
+    await expect(page.getByTestId('canvas-workspace')).toBeVisible()
     await captureStableScreenshot(page, 'e2e/screenshots/node-dark.png')
 
     // Navigate to Settings page (dark) and trigger toast
@@ -82,6 +83,7 @@ test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
       'aria-current',
       'page',
     )
+    await expect(page.getByTestId('canvas-workspace')).toBeVisible()
     await captureStableScreenshot(page, 'e2e/screenshots/node-light.png')
 
     // Navigate back to Map (light)

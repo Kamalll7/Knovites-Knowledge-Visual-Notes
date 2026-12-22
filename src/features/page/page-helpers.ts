@@ -1,4 +1,9 @@
-import { selectPageTarget, type PageTarget, type RootHomeState } from '@/app/store'
+import {
+  getPageRouteForNode,
+  selectPageTarget,
+  type PageTarget,
+  type RootHomeState,
+} from '@/app/store'
 import { VIRTUAL_ROOT_ID, isVirtualRootId, type TreeNode, type TreeState } from '@/domain/tree'
 import { en } from '@/i18n/en'
 
@@ -42,7 +47,7 @@ export function buildNodeAncestors(tree: TreeState, node: TreeNode): PageBreadcr
     ancestors.push({
       id: current.id,
       title: current.meta.title,
-      route: `/n/${current.id}`,
+      route: getPageRouteForNode(current.id),
     })
     current = current.parentId !== null ? tree.nodes[current.parentId] : undefined
   }
@@ -98,4 +103,14 @@ export function resolveNodePageView(params: {
   }
 
   return { kind: 'not-found', nodeId: rawNodeId }
+}
+
+/** Latest valid ISO timestamp, or `null` when there is none. */
+export function latestTimestamp(values: Iterable<string | null | undefined>): string | null {
+  let latest: string | null = null
+  for (const value of values) {
+    if (!value || Number.isNaN(Date.parse(value))) continue
+    if (latest === null || Date.parse(value) > Date.parse(latest)) latest = value
+  }
+  return latest
 }

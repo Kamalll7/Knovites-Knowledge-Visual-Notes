@@ -8,11 +8,14 @@ import {
   Lock,
   PanelRightClose,
   PanelRightOpen,
-  Sparkles,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { VIRTUAL_ROOT_ID } from '@/domain/tree'
+import { VIRTUAL_ROOT_ID, type TreeNode } from '@/domain/tree'
+import { EditableTitle, MetaPickers, TagEditor } from '@/features/page/NodeHeaderFields'
+import { ChildrenTab, InfoTab } from '@/features/page/NodePanelTabs'
+import type { NodePageActions } from '@/features/page/node-page-actions'
+import { buildMapFocusState } from '@/app/map-focus'
 import {
   type NodePageSaveStatus,
   type ResolvedNodePageView,
@@ -30,13 +33,13 @@ export interface NodePageShellProps {
   readonly newerSchemaVersion?: number
   readonly defaultPanelOpen?: boolean
   readonly canvasSlot: ReactNode
+  /** Direct children, in sibling order. */
+  /** Latest canvas edit (`null` while loading or when nothing was edited yet). */
+  readonly canvasUpdatedAt?: string | null
+  readonly childNodes?: readonly TreeNode[]
+  /** Offered edits; an action that is not allowed for this page is left out. */
+  readonly actions?: Partial<NodePageActions>
 }
-
-const STATUS_BADGE_CLASSES = {
-  learning: 'bg-[var(--status-learning-bg)] text-[var(--status-learning)]',
-  practiced: 'bg-[var(--status-practiced-bg)] text-[var(--status-practiced)]',
-  mastered: 'bg-[var(--status-mastered-bg)] text-[var(--status-mastered)]',
-} as const
 
 const PANEL_TABS: ReadonlyArray<{ readonly id: RightPanelTab; readonly label: string }> = [
   { id: 'links', label: en.nodePage.linksTab },
@@ -117,6 +120,9 @@ export function NodePageShell({
   newerSchemaVersion,
   defaultPanelOpen,
   canvasSlot,
+  canvasUpdatedAt = null,
+  childNodes = [],
+  actions = {},
 }: NodePageShellProps) {
   const [panelOpen, setPanelOpen] = useState<boolean>(() => {
     if (defaultPanelOpen !== undefined) return defaultPanelOpen
@@ -154,18 +160,6 @@ export function NodePageShell({
 
   const isHome = view.kind === 'home'
   const nodeRecord = view.kind === 'node' ? view.node : undefined
-  const nodeStatus = nodeRecord?.meta.status
-  const statusBadgeClass =
-    nodeStatus && nodeStatus !== 'none'
-      ? STATUS_BADGE_CLASSES[nodeStatus]
-      : STATUS_BADGE_CLASSES.practiced
-  const statusLabel =
-    nodeStatus && nodeStatus !== 'none'
-      ? en.map.statuses[nodeStatus]
-      : isHome
-        ? en.nodePage.homeBadge
-        : null
-
   return (
     <section
       data-testid="node-page"
@@ -176,7 +170,7 @@ export function NodePageShell({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <Button asChild variant="outline" size="sm" className="h-8 px-2.5">
-              <Link to="/">
+              <Link to="/" state={buildMapFocusState(view.nodeId)}>
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
                 <span>{en.nodePage.backToMap}</span>
               </Link>
@@ -223,36 +217,29 @@ export function NodePageShell({
               </nav>
 
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-lg font-semibold tracking-tight text-foreground">
-                  {view.title}
-                </h1>
+                <EditableTitle
+                  key={view.nodeId}
+                  title={view.title}
+                  onRename={nodeRecord ? actions.rename : undefined}
+                />
                 {nodeRecord ? (
-                  <span className="rounded-sm border border-border bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground">
-                    {nodeRecord.meta.type}
+                  <>
+                    <MetaPickers
+                      key={`meta-${view.nodeId}`}
+                      type={nodeRecord.meta.type}
+                      status={nodeRecord.meta.status}
+                      onUpdateMeta={actions.updateMeta}
+                    />
+                    <TagEditor
+                      key={`tags-${view.nodeId}`}
+                      tags={nodeRecord.meta.tags}
+                      onUpdateMeta={actions.updateMeta}
+                    />
+                  </>
+                ) : isHome ? (
+                  <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground">
+                    {en.nodePage.homeBadge}
                   </span>
-                ) : null}
-                {statusLabel ? (
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-medium',
-                      statusBadgeClass,
-                    )}
-                  >
-                    <Sparkles className="size-3" aria-hidden="true" />
-                    <span>{statusLabel}</span>
-                  </span>
-                ) : null}
-                {nodeRecord && nodeRecord.meta.tags.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-1">
-                    {nodeRecord.meta.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
-                      >
-                        #{tag}
-                      </span>
-                    ))}
-                  </div>
                 ) : null}
               </div>
             </div>
@@ -343,30 +330,19 @@ export function NodePageShell({
               id={`node-page-tabpanel-${activeTab}`}
               aria-labelledby={`node-page-tab-${activeTab}`}
               data-testid={`node-page-tab-panel-${activeTab}`}
-              className="mt-3 flex-1 text-xs text-muted-foreground"
+              className="mt-3 flex min-h-0 flex-1 flex-col text-xs text-muted-foreground"
             >
               {activeTab === 'links' ? (
                 <p>{en.nodePage.linksEmpty}</p>
               ) : activeTab === 'children' ? (
-                <p>{en.nodePage.childrenEmpty}</p>
+                <ChildrenTab key={view.nodeId} nodes={childNodes} onAddChild={actions.addChild} />
               ) : (
-                <div className="space-y-2">
-                  <p>{en.nodePage.infoEmpty}</p>
-                  <dl className="space-y-1.5 rounded-md border border-border bg-background/60 p-2.5 text-[11px]">
-                    <div>
-                      <dt className="font-medium text-foreground">ID</dt>
-                      <dd className="break-all font-mono text-muted-foreground">{view.nodeId}</dd>
-                    </div>
-                    {view.kind === 'node' ? (
-                      <div>
-                        <dt className="font-medium text-foreground">Path</dt>
-                        <dd className="break-all font-mono text-muted-foreground">
-                          {view.target.path}
-                        </dd>
-                      </div>
-                    ) : null}
-                  </dl>
-                </div>
+                <InfoTab
+                  key={view.nodeId}
+                  nodeId={view.nodeId}
+                  node={nodeRecord}
+                  canvasUpdatedAt={canvasUpdatedAt}
+                />
               )}
             </div>
           </aside>
