@@ -320,6 +320,8 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
     }
     if (!engine || role !== 'writer' || !get().online) return Promise.resolve()
     clearAuto()
+    // At once: "Synced" must not stay visible after the user asked for a sync.
+    set({ running: kind, progress: null })
     const abort = new AbortController()
     // `execute` starts in a microtask, so `current` is always set before it can finish.
     const done = Promise.resolve().then(() => execute(engine!, kind, abort.signal))
@@ -332,7 +334,6 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
     try {
       if ((await refreshBase()).length > 0) return
       if (workspace.getState().storageError !== null) return
-      set({ running: kind, progress: null })
       const firstImport = get().importing
       if (kind === 'pull') {
         const pull = await active.pull(signal)
@@ -342,8 +343,10 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
         await saveOpenEdits(workspace)
         const push = await active.push(signal)
         waitForUndo = push.status === 'undo-pending'
+        if (push.status !== 'undo-pending' && !firstImport) {
+          for (const pull of push.pulls) await reportPull(pull)
+        }
         if (push.status === 'done') {
-          for (const pull of push.pulls) if (!firstImport) await reportPull(pull)
           set({ notices: push.notices })
           if (push.commitSha !== null) {
             const short = push.commitSha.slice(0, 7)

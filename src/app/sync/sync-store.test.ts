@@ -91,6 +91,10 @@ describe('connecting [T6.3, FR-ONB-03..07]', () => {
     expect(await problemOf({})).toBe('invalid-meta')
     await github.commitFiles({ 'knovites.json': META })
     expect(await problemOf({ branch: '' })).toBe('ready')
+    github.readOnlyToken = true
+    expect(await problemOf({})).toBe('read-only')
+    await github.commitFiles({ 'knovites.json': null })
+    expect(await problemOf({})).toBe('read-only')
     github.canPush = false
     expect(await problemOf({})).toBe('read-only')
     expect(await loadConnection(device.db)).toBeNull()
@@ -297,8 +301,12 @@ describe('when to sync [T6.6, T6.7, FR-SYNC-01, FR-SYNC-04, FR-SYNC-06, FR-SYNC-
     await other.write(id, E1, 'theirs')
     await other.push()
     await device.write(id, E1, 'mine')
-    await sync().syncNow()
+    const synced = sync().syncNow()
+    // Never "synced" between the request and the start of the transfer.
+    expect(selectSyncStatus(sync())).toBe('syncing')
+    await synced
     await settled('conflict')
+    expect((await sync().loadLog()).map((entry) => entry.code)).toContain('sync_conflict')
     expect(sync().event).toEqual({ kind: 'conflict', count: 1 })
     await sync().syncNow()
     expect(github.files()['pwn/canvas.json']).toContain('theirs')

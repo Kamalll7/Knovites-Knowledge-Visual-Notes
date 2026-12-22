@@ -23,7 +23,7 @@ import { GitHubError, type GitHubClient, type TreeChange } from '@/sync/github-c
 
 const DOWNLOAD_CONCURRENCY = 6
 const UPLOAD_CONCURRENCY = 4
-const BACKGROUND_CONCURRENCY = 3
+const BACKGROUND_CONCURRENCY = 6
 const MAX_PUSH_ATTEMPTS = 3
 /** `FR-SYNC-07`; GitHub itself refuses blobs over 100 MB. */
 const WARN_BYTES = 25 * 1024 * 1024
@@ -46,8 +46,11 @@ export type PullOutcome =
       readonly log: readonly MergeLogEntry[]
     }
 
+type MergedPull = Extract<PullOutcome, { status: 'merged' }>
+
 export type PushOutcome =
-  | { readonly status: 'conflict' | 'undo-pending' }
+  | { readonly status: 'undo-pending' }
+  | { readonly status: 'conflict'; readonly pulls: readonly MergedPull[] }
   | {
       readonly status: 'done'
       /** `null` when there was nothing to commit. */
@@ -55,7 +58,7 @@ export type PushOutcome =
       readonly files: number
       readonly notices: readonly FileNotice[]
       /** Pulls that were needed because the branch had moved on. */
-      readonly pulls: ReadonlyArray<Extract<PullOutcome, { status: 'merged' }>>
+      readonly pulls: readonly MergedPull[]
     }
 
 export interface SyncEngineOptions {
@@ -216,13 +219,13 @@ export class SyncEngine {
   // --- Push -----------------------------------------------------------------------------------
 
   async push(signal?: AbortSignal): Promise<PushOutcome> {
-    const pulls: Array<Extract<PullOutcome, { status: 'merged' }>> = []
+    const pulls: MergedPull[] = []
     for (let attempt = 1; ; attempt += 1) {
       const pulled = await this.pull(signal)
       if (pulled.status === 'undo-pending') return { status: 'undo-pending' }
       if (pulled.status === 'merged') pulls.push(pulled)
       const base = await loadSyncBase(this.db)
-      if (base.conflicts.length > 0) return { status: 'conflict' }
+      if (base.conflicts.length > 0) return { status: 'conflict', pulls }
       try {
         const done = await this.commitLocalChanges(base.commitSha!, base.files, signal)
         return done === null ? { status: 'undo-pending' } : { status: 'done', ...done, pulls }

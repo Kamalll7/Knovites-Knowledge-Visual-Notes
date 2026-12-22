@@ -195,7 +195,8 @@ export class GitHubClient {
       const kind = /empty/i.test(detail) ? 'empty-repo' : 'not-fast-forward'
       return new GitHubError(kind, detail || 'Conflict on GitHub.', status)
     }
-    if (status === 422 && /fast forward/i.test(detail)) {
+    // The second text comes when two updates arrive at the same moment (seen on the real GitHub).
+    if (status === 422 && /fast forward|reference cannot be updated/i.test(detail)) {
       return new GitHubError('not-fast-forward', detail, status)
     }
     if (status >= 500) return new GitHubError('server', `GitHub answered ${status}.`, status)

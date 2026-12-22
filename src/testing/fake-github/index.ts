@@ -93,6 +93,8 @@ export class FakeGitHub {
   readonly defaultBranch: string
   token: string
   canPush = true
+  /** The token may only read, while `permissions.push` still describes the user (real behaviour). */
+  readOnlyToken = false
   /** Recursive tree requests answer `truncated: true` with only the first entries. */
   truncateTrees = false
   /** Extra delay per request in ms, e.g. a seeded random function. */
@@ -344,7 +346,7 @@ export class FakeGitHub {
     const path = decodeURIComponent(url.pathname.slice(prefix.length))
     // Tests build these bodies through the client, whose types already describe them.
     const body = (request.body ? JSON.parse(request.body) : {}) as Record<string, unknown>
-    if (method !== 'GET' && !this.canPush) {
+    if (method !== 'GET' && (!this.canPush || this.readOnlyToken)) {
       return this.error(403, 'Resource not accessible by personal access token')
     }
 

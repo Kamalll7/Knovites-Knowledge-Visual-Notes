@@ -258,6 +258,21 @@ describe('pull [T6.4, FR-SYNC-02, E8]', () => {
     expect(b.paths()).toEqual(['pwn', 'pwn/heap'])
   })
 
+  it('keeps the ID, the content, and the links of a node whose file was broken by hand', async () => {
+    const heap = a.idOf('Heap')
+    await a.write(heap, E1, 'still here')
+    await a.push()
+    await b.pull()
+    await github.commitFiles({ 'pwn/heap/node.json': '{ broken' })
+    await b.pull()
+    for (const reload of [false, true]) {
+      if (reload) await b.state().hydrate()
+      expect(b.state().tree.nodes[heap]).toMatchObject({ id: heap, corrupt: true })
+      expect(b.state().tree.nodes[b.idOf('PWN')]?.childrenIds).toContain(heap)
+      expect(await b.texts(heap)).toEqual(['still here'])
+    }
+  })
+
   it('shows an invalid file read-only and never overwrites it', async () => {
     await b.pull()
     const heap = b.idOf('Heap')
@@ -274,7 +289,7 @@ describe('pull [T6.4, FR-SYNC-02, E8]', () => {
     const original = await a.db.nodes.get(heap)
     await github.commitFiles({ 'heap/node.json': original!.rawNodeJson })
     // No valid common version exists, so the user decides instead of the app.
-    expect(await b.push()).toEqual({ status: 'conflict' })
+    expect(await b.push()).toMatchObject({ status: 'conflict' })
     await b.db.syncState.update('singleton', { pendingMerge: null })
     await b.push()
     expect(github.files()['heap/node.json']).toContain('"title": "Mine"')
@@ -291,6 +306,19 @@ describe('both sides changed [T6.9, T6.10, FR-SYNC-05, FR-CNF-05]', () => {
     await a.push()
     await b.pull()
     await b.texts(pwn)
+  })
+
+  it('two updates at the same moment: GitHub words the refusal differently', async () => {
+    await b.write(pwn, E1, 'from b')
+    await a.write(pwn, E2, 'from a')
+    github.addFault({
+      method: 'PATCH',
+      before: async () => void (await b.push()),
+      respond: { status: 422, headers: {}, body: '{"message":"Reference cannot be updated"}' },
+    })
+    expect(await a.push()).toMatchObject({ status: 'done', files: 1 })
+    expect(github.files()['pwn/canvas.json']).toContain('from a')
+    expect(github.files()['pwn/canvas.json']).toContain('from b')
   })
 
   it('push rejected by a concurrent commit: merges and pushes again', async () => {
@@ -330,7 +358,7 @@ describe('both sides changed [T6.9, T6.10, FR-SYNC-05, FR-CNF-05]', () => {
       await b.push()
       await a.write(pwn, E1, 'from a')
       const head = github.head()
-      expect(await a.push()).toEqual({ status: 'conflict' })
+      expect(await a.push()).toMatchObject({ status: 'conflict' })
       expect(github.head()).toBe(head)
       const { conflicts } = await loadSyncBase(a.db)
       expect(conflicts).toMatchObject([{ kind: 'element', elementId: E1, fields: ['content'] }])
@@ -348,7 +376,7 @@ describe('both sides changed [T6.9, T6.10, FR-SYNC-05, FR-CNF-05]', () => {
     await b.write(pwn, E1, 'from b')
     await b.push()
     await a.remove('PWN')
-    expect(await a.push()).toEqual({ status: 'conflict' })
+    expect(await a.push()).toMatchObject({ status: 'conflict' })
     expect(a.paths()).toEqual(['pwn'])
     const { conflicts } = await loadSyncBase(a.db)
     expect(conflicts).toMatchObject([{ kind: 'deleted-here', nodeId: pwn }])

@@ -52,6 +52,25 @@ export function describeConnectError(error: unknown): ConnectProblem {
   }
 }
 
+/**
+ * `permissions.push` describes the user, not the token: GitHub reports `true` for a token that may
+ * only read. Storing content that is empty or already there shows the truth and changes no branch.
+ */
+async function canWrite(
+  client: GitHubClient,
+  bytes: Uint8Array,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  try {
+    await client.createBlob(bytes, signal)
+    return true
+  } catch (error) {
+    if (error instanceof GitHubError && ['forbidden', 'not-found'].includes(error.kind))
+      return false
+    throw error
+  }
+}
+
 /** Validates a connection before anything is saved (`FR-ONB-03`). */
 export async function checkRepo(
   client: GitHubClient,
@@ -75,11 +94,18 @@ export async function checkRepo(
     }
     const tree = await client.getTree(await client.getCommitTree(head, signal), false, signal)
     const meta = tree.entries.find((entry) => entry.path === META_FILE && entry.type === 'blob')
-    if (!meta) return { status: 'foreign', branch }
-    const parsed = parseKnovitesJson(
-      new TextDecoder().decode(await client.getBlob(meta.sha, signal)),
-    )
-    if (parsed.status === 'ok') return { status: 'ready', branch }
+    if (!meta) {
+      return (await canWrite(client, new Uint8Array(), signal))
+        ? { status: 'foreign', branch }
+        : { status: 'problem', problem: 'read-only' }
+    }
+    const metaBytes = await client.getBlob(meta.sha, signal)
+    const parsed = parseKnovitesJson(new TextDecoder().decode(metaBytes))
+    if (parsed.status === 'ok') {
+      return (await canWrite(client, metaBytes, signal))
+        ? { status: 'ready', branch }
+        : { status: 'problem', problem: 'read-only' }
+    }
     const problem = parsed.status === 'newer-schema' ? 'newer-version' : 'invalid-meta'
     return { status: 'problem', problem }
   } catch (error) {
