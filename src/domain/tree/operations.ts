@@ -7,6 +7,7 @@ import {
   ULID_REGEX,
   createEmptyCanvas,
   type NodeJson,
+  type NodeLink,
   type NodeStatus,
   type NodeType,
   type SchemaIssue,
@@ -48,6 +49,8 @@ import {
 const VALID_NODE_TYPES = new Set<NodeType>(['category', 'concept', 'technique', 'challenge', 'lab'])
 const VALID_NODE_STATUSES = new Set<NodeStatus>(['none', 'learning', 'practiced', 'mastered'])
 const MAX_NODE_TAGS = 20
+const MAX_NODE_LINKS = 100
+const MAX_LINK_LABEL = 80
 
 const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const ISO_UTC_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/
@@ -816,8 +819,35 @@ export function updateNodeMeta(state: TreeState, input: UpdateNodeMetaInput): Tr
     nextTags = deduped
   }
 
+  let nextLinks = existing.meta.links
+  if (input.links !== undefined) {
+    const cleaned: NodeLink[] = []
+    for (const link of input.links) {
+      const label = link.label?.trim() ?? ''
+      if (!ULID_REGEX.test(link.to)) {
+        return fail(state, 'invalid_meta', 'Links can only point to a node ID.')
+      }
+      if (link.to === input.nodeId) {
+        return fail(state, 'invalid_meta', 'A node cannot link to itself.')
+      }
+      if (label.length > MAX_LINK_LABEL) {
+        return fail(
+          state,
+          'invalid_meta',
+          `Link labels can have at most ${MAX_LINK_LABEL} characters.`,
+        )
+      }
+      cleaned.push(label ? { to: link.to, label } : { to: link.to })
+    }
+    if (cleaned.length > MAX_NODE_LINKS) {
+      return fail(state, 'invalid_meta', `A node can have at most ${MAX_NODE_LINKS} links.`)
+    }
+    nextLinks = cleaned
+  }
+
   const updatedMeta: NodeJson = {
     ...existing.meta,
+    links: nextLinks,
     type: nextType,
     status: nextStatus,
     color: nextColor,
