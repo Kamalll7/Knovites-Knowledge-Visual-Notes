@@ -76,7 +76,7 @@ Pakai versi stabil terbaru saat inisialisasi, kunci dengan lockfile, dan jangan 
 - **Kanvas node:** `@xyflow/react` (React Flow) dengan custom node `text` dan `image`, tanpa edge. Alasan: pan, zoom, drag, resize, seleksi, dan minimap sudah tersedia, dan node berupa HTML biasa. tldraw tidak dipakai karena pertimbangan lisensi.
 - **Editor teks:** TipTap (ProseMirror), hanya ekstensi open-source (MIT). Dilarang memakai ekstensi TipTap berbayar atau Pro.
 - **Pencarian:** MiniSearch. **ID:** `ulid` (node), `nanoid` (elemen). **Urutan:** `fractional-indexing`.
-- **GitHub:** Octokit langsung dari browser, memakai fine-grained PAT untuk satu repo (Contents: read/write, Metadata: read). Tanpa OAuth app dan tanpa proxy di Phase 1.
+- **GitHub:** klien `fetch` tipis buatan sendiri langsung dari browser (menggantikan Octokit, disetujui pemilik 2026-12-22, ADR 0004), memakai fine-grained PAT untuk satu repo (Contents: read/write, Metadata: read). Tanpa OAuth app dan tanpa proxy di Phase 1.
 - **UI:** Tailwind CSS, shadcn/ui (Radix), lucide-react, Framer Motion untuk UI non-peta. Animasi peta memakai d3 atau `requestAnimationFrame` sendiri.
 - **Font:** self-hosted lewat `@fontsource` (Inter, Lora, JetBrains Mono, Caveat, dan 1-2 lainnya). Tidak ada request ke CDN font.
 - **Pengujian:** Vitest, Testing Library, Playwright, msw, fast-check.
@@ -113,7 +113,7 @@ knovites/
 ### 4.2 Aturan layer
 
 - `domain/` adalah TypeScript murni: tanpa React, DOM, IndexedDB, atau network. Semua logika bisnis yang bisa diuji unit ada di sini.
-- Dexie hanya dipanggil dari `storage/`. Octokit hanya dari `sync/`.
+- Dexie hanya dipanggil dari `storage/`. Klien GitHub hanya dari `sync/`.
 - `features/*` tidak saling import. Komunikasi lewat store di `app/`.
 - Tidak ada request jaringan selain ke `api.github.com`.
 

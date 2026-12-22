@@ -136,5 +136,26 @@ Dijalankan melalui [`e2e/map-visual-baseline.spec.ts`](../e2e/map-visual-baselin
 - **Browser selain Chromium:** Firefox dan Safari/WebKit desktop belum diuji performa maupun visualnya.
 - **Perangkat mobile / touch:** gesture pinch-to-zoom dan layar sempit (`< 640 px`) belum diukur (bukan target edit Phase 1).
 - **Rincian `p95`/`max` ms per dataset pada GPU nyata:** verifikasi pemilik di Chrome ber-GPU mencatat rata-rata `~59 fps` pada `unbalanced150` dan `large2000`; rincian persentil `p95` dan `max` frame time (`ms`) terpisah per dataset di Chrome ber-GPU belum dicatat.
-- **Performa kanvas 300 elemen (`FR-CVS-08`):** berada di milestone **M4 (`T4.9`)**, belum masuk laporan ini.
+- **Kanvas 300 elemen di Chrome ber-GPU (`FR-CVS-08`):** angka di §8 berasal dari Chromium headless tanpa GPU; menunggu verifikasi pemilik di checkpoint M4.
 
+---
+
+## 8. Kanvas 300 Elemen, 50 Gambar (`T4.9`, `FR-CVS-08`)
+
+Diukur 2026-12-22 dengan `e2e/canvas-perf.spec.ts` di Chromium headless **tanpa GPU**, dijalankan sendirian dengan 1 worker. Target: 50 fps ke atas.
+
+| Skenario | fps median | fps rata-rata | p95 frame | Frame terlama | Node DOM maks. |
+|---|---|---|---|---|---|
+| Pan pada zoom 1 | 59.9 | 59 | 16.8 ms | 50.1 ms | 13 |
+| Zoom keluar dan masuk (`Ctrl` + roda) | 59.9 | 57.7 | 16.8 ms | 50 ms | 88 |
+| Pan saat semua elemen terlihat | 59.9 | 60 | 16.7 ms | 16.8 ms | 300 |
+
+Ukuran bundle (gzip) setelah font dan highlighting:
+
+| Bagian | Ukuran |
+|---|---|
+| Awal (JS + CSS), batas 600 KB | 273.28 KB |
+| Kanvas, lazy, JS | 237.38 KB |
+| Kanvas, lazy, CSS | 11.17 KB |
+
+File font `.woff2` tidak termasuk; browser mengunduhnya hanya saat dipakai.
