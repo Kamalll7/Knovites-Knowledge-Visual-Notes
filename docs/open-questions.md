@@ -75,6 +75,21 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-22 — Pencarian dan link silang (M5)
+- Task: T5.1, T5.2, T5.3 / FR-SRC-01 sampai 04, FR-LNK-01 sampai 03
+- Ambiguitas dan keputusan sementara (opsi paling sederhana):
+  1. **Sync now dan Export zip** diminta FR-SRC-02, tetapi fiturnya baru ada di milestone berikutnya. Keduanya tampil di palette sebagai "Not available yet" dan dilewati keyboard.
+  2. **New node** meminta judul di dalam palette. Node baru masuk ke bawah halaman yang terbuka lalu dibuka, atau ke bawah node yang fokus di peta lalu difokuskan. Tipenya `concept`.
+  3. **Di luar peta dan halaman node** (misalnya Settings), `Enter` membuka halaman node.
+  4. **Beberapa kata** harus cocok semua (AND), bukan salah satu.
+  5. **Toggle layout dari luar peta** juga membuka peta, supaya hasilnya terlihat.
+  6. **Home** tidak punya `node.json`, jadi tidak bisa punya link keluar. Kanvasnya tetap bisa menjadi sumber backlink.
+  7. **Broken link** hanya menyimpan ID, jadi ditampilkan sebagai "Deleted node" dengan label atau ID-nya.
+  8. **Backlink** dihitung dari `node.links` dan dari link `knovites:` di teks kanvas, sama dengan busur di peta.
+- Bug yang ditemukan dan diperbaiki: dialog Radix mengembalikan fokus lewat timer, sehingga huruf pertama yang diketik setelah menutup dialog bisa hilang. Dialog baru memakai `useReturnFocus`.
+- Belum dikerjakan: T5.4 (P1), yaitu mention `[[` dan filter `type:`/`tag:`, sesuai keputusan pemilik 2026-12-22.
+- Perlu keputusan pemilik: tidak.
+
 ### 2026-12-22 — Penutupan M4: alat kanvas, halaman node, dan bug yang diperbaiki
 - Task: penutupan M4 / FR-CVS-01, FR-CVS-02, FR-TXT-01, FR-TXT-03, FR-PAGE-01, FR-PAGE-03, FR-PAGE-04, FR-PAGE-06
 - Ambiguitas dan keputusan sementara (opsi paling sederhana):

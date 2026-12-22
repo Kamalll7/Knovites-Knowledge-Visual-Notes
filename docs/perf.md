@@ -159,3 +159,21 @@ Ukuran bundle (gzip) setelah font dan highlighting:
 | Kanvas, lazy, CSS | 11.17 KB |
 
 File font `.woff2` tidak termasuk; browser mengunduhnya hanya saat dipakai.
+
+---
+
+## 9. Pencarian (`T5.1`, `FR-SRC-01`)
+
+Diukur 2026-12-22 di Node dengan `KNOVITES_PERF=1 pnpm exec vitest run src/domain/search`. Data: 2.000 node, masing-masing 150 kata dari kosakata sintetis 3.000 kata yang sangat mirip satu sama lain (kasus berat untuk fuzzy). Target: di bawah 50 ms. Tiap angka adalah median dari 5 kali.
+
+| Query | Waktu |
+|---|---|
+| Kata yang ada di semua judul | 2.2 ms |
+| Satu huruf | 9.7 ms |
+| Dua huruf | 5.4 ms |
+| Kata dari isi dan satu tag | 31.8 ms |
+| Dua kata dari isi | 54.8 ms |
+
+Kasus terakhir sedikit di atas target pada data sintetis ini. Pencarian berjalan di worker, jadi ketikan tidak tertahan.
+
+Bundle (gzip): awal 279.77 KB dari 600 KB, worker pencarian 6.27 KB.
