@@ -13,6 +13,7 @@ export type ConnectProblem =
   | 'invalid-meta'
   | 'network'
   | 'rate-limit'
+  | 'incomplete-notes'
   | 'unknown'
 
 export type RepoCheck =
