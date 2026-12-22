@@ -80,7 +80,7 @@ export const en = {
     emptyBody: 'Add a text box to start capturing notes on this canvas.',
     homeEmptyBody:
       'Your Home canvas is empty. No root canvas.json is written until you add your first note.',
-    newTextDefault: 'New note',
+    grid: 'Dotted background',
     addImage: 'Add image',
     emptyNotePlaceholder: 'Empty note…',
     imagePlaceholderTitle: 'Image asset',
