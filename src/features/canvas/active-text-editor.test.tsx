@@ -91,6 +91,21 @@ describe('caret safety while typing [FR-TXT-01, FR-CVS-07]', () => {
     expect(getEditor()!.state.doc.childCount).toBe(2)
   })
 
+  it('a selection made just before focus moves to the toolbar still receives the format', () => {
+    const { getEditor } = setup(createPlainTextDoc('format me'))
+    const surface = screen.getByTestId('canvas-editor-e_aaaaaaa1')
+    const text = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT).nextNode()!
+    // Selected backwards like `Shift+Home`; `selectionchange` is still pending.
+    document.getSelection()!.setBaseAndExtent(text, text.textContent!.length, text, 0)
+    const control = document.body.appendChild(document.createElement('select'))
+    act(() => control.focus())
+    act(() => {
+      getEditor()!.chain().focus().setFontSize('18px').run()
+    })
+    control.remove()
+    expect(JSON.stringify(getEditor()!.getJSON())).toContain('"fontSize":"18px"')
+  })
+
   it('re-rendering during a session does not push the editor options again', () => {
     const props = {
       elementId: 'e_aaaaaaa1',

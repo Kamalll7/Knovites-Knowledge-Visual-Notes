@@ -7,6 +7,7 @@ export {
   reorderNode,
   updateNodeMeta,
 } from '@/domain/tree/operations'
+export { ancestorTitles, computeBacklinks, type Backlink } from '@/domain/tree/links'
 export {
   compareLexicographical,
   compareSiblings,

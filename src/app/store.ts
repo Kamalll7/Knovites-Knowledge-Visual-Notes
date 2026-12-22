@@ -12,6 +12,7 @@ import {
   type SchemaIssue,
   type VirtualRootId,
 } from '@/domain/schema'
+import { flattenCanvasText } from '@/domain/search'
 import { serializeCanvasJson } from '@/domain/serialize'
 import {
   VIRTUAL_ROOT_ID,
@@ -174,6 +175,10 @@ export interface WorkspaceStoreState {
   tree: TreeState
   rootHome: RootHomeState
   canvasCrossLinks: Record<string, string[]>
+  /** Flattened canvas text per node, the source of the search index (`FR-SRC-03`). */
+  canvasTexts: Record<string, string>
+  /** Node focused on the map; the command palette adds new nodes there. */
+  mapFocusId: string
   issues: TreeIssue[]
   pendingUndoDelete: PendingUndoDelete | null
   lastUndoResult: RestoreSoftDeleteResult | null
@@ -209,6 +214,18 @@ export interface WorkspaceStoreState {
     color?: string | null
     tags?: readonly string[]
   }) => Promise<StoreOperationResult>
+  /** Adds a cross-link to another node (`FR-LNK-01`). */
+  addNodeLink: (input: {
+    nodeId: string
+    to: string
+    label?: string
+  }) => Promise<StoreOperationResult>
+  removeNodeLink: (input: {
+    nodeId: string
+    to: string
+    label?: string
+  }) => Promise<StoreOperationResult>
+  setMapFocusId: (nodeId: string) => void
   moveNode: (input: { nodeId: string; newParentId: string | null }) => Promise<StoreOperationResult>
   reorderNode: (
     input:
@@ -366,6 +383,17 @@ function buildCanvasCrossLinksMap(
     if (targets.length > 0) {
       map[item.nodeId] = targets
     }
+  }
+  return map
+}
+
+function buildCanvasTextsMap(
+  canvases: ReadonlyArray<{ nodeId: string; doc: CanvasJson }>,
+): Record<string, string> {
+  const map: Record<string, string> = {}
+  for (const item of canvases) {
+    const text = flattenCanvasText(item.doc)
+    if (text.length > 0) map[item.nodeId] = text
   }
   return map
 }
@@ -531,6 +559,8 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
         tree: { nodes: {}, rootIds: [], rootHasCanvas: false, rootAssets: [], rootExtraFiles: [] },
         rootHome: makeEmptyRootHomeState(),
         canvasCrossLinks: {},
+        canvasTexts: {},
+        mapFocusId: VIRTUAL_ROOT_ID,
         issues: [],
         pendingUndoDelete: null,
         lastUndoResult: null,
@@ -555,12 +585,14 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
               ? await deps.storage.loadActiveCanvases()
               : []
             const canvasCrossLinks = buildCanvasCrossLinksMap(activeCanvases)
+            const canvasTexts = buildCanvasTextsMap(activeCanvases)
 
             pendingRetryOp = null
             set((draft) => {
               draft.tree = castDraft(built.state)
               draft.rootHome = castDraft(buildRootHomeState(built.state))
               draft.canvasCrossLinks = canvasCrossLinks
+              draft.canvasTexts = canvasTexts
               draft.issues = built.issues
               draft.pendingUndoDelete = null
               draft.lastUndoResult = null
@@ -671,6 +703,7 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           }
 
           const extractedTargets = extractKnovitesLinkTargetsFromCanvas(doc)
+          const text = flattenCanvasText(doc)
           set((draft) => {
             if (isVirtualRootId(nodeId)) {
               draft.tree.rootHasCanvas = true
@@ -683,6 +716,8 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
             } else {
               delete draft.canvasCrossLinks[nodeId]
             }
+            if (text.length > 0) draft.canvasTexts[nodeId] = text
+            else delete draft.canvasTexts[nodeId]
           })
 
           try {
@@ -764,6 +799,45 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           )
         },
 
+        addNodeLink: async ({ nodeId, to, label }) => {
+          const rootBlocked = guardNotVirtualRoot(nodeId, 'update')
+          if (rootBlocked) return rootBlocked
+          const links = get().tree.nodes[nodeId]?.meta.links ?? []
+          if (links.some((link) => link.to === to)) {
+            return { ok: false, reason: 'invalid_meta', message: 'This node is already linked.' }
+          }
+          if (!get().tree.nodes[to]) {
+            return { ok: false, reason: 'not_found', message: `Node "${to}" does not exist.` }
+          }
+          return executeTreeMutation((tree, now) =>
+            domainUpdateNodeMeta(tree, {
+              nodeId,
+              links: [...links, { to, ...(label ? { label } : {}) }],
+              now,
+            }),
+          )
+        },
+
+        removeNodeLink: async ({ nodeId, to, label }) => {
+          const rootBlocked = guardNotVirtualRoot(nodeId, 'update')
+          if (rootBlocked) return rootBlocked
+          const links = get().tree.nodes[nodeId]?.meta.links ?? []
+          return executeTreeMutation((tree, now) =>
+            domainUpdateNodeMeta(tree, {
+              nodeId,
+              links: links.filter((link) => link.to !== to || link.label !== label),
+              now,
+            }),
+          )
+        },
+
+        setMapFocusId: (nodeId) => {
+          if (get().mapFocusId === nodeId) return
+          set((draft) => {
+            draft.mapFocusId = nodeId
+          })
+        },
+
         moveNode: async (input) => {
           const rootBlocked = guardNotVirtualRoot(input.nodeId, 'move')
           if (rootBlocked) return rootBlocked
@@ -838,6 +912,7 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
             draft.tree = castDraft(result.state)
             for (const deletedId of subtreeIds) {
               delete draft.canvasCrossLinks[deletedId]
+              delete draft.canvasTexts[deletedId]
             }
             draft.pendingUndoDelete = {
               rootNodeId: nodeId,
@@ -884,10 +959,12 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
               ? await deps.storage.loadActiveCanvases()
               : []
             const canvasCrossLinks = buildCanvasCrossLinksMap(activeCanvases)
+            const canvasTexts = buildCanvasTextsMap(activeCanvases)
             set((draft) => {
               draft.tree = castDraft(built.state)
               draft.rootHome = castDraft(buildRootHomeState(built.state))
               draft.canvasCrossLinks = canvasCrossLinks
+              draft.canvasTexts = canvasTexts
               draft.issues = built.issues
               draft.pendingUndoDelete = null
               draft.lastUndoResult = restoreResult

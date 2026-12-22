@@ -1,4 +1,4 @@
-import type { NodeStatus, NodeType } from '@/domain/schema'
+import type { NodeLink, NodeStatus, NodeType } from '@/domain/schema'
 
 export type NodePageActionResult =
   { readonly ok: true } | { readonly ok: false; readonly message: string }
@@ -14,10 +14,14 @@ export interface NodePageActions {
   readonly rename: (title: string) => Promise<NodePageActionResult>
   readonly updateMeta: (patch: NodeMetaPatch) => Promise<NodePageActionResult>
   readonly addChild: (title: string, type: NodeType) => Promise<NodePageActionResult>
+  readonly addLink: (to: string, label: string) => Promise<NodePageActionResult>
+  readonly removeLink: (link: NodeLink) => Promise<NodePageActionResult>
 }
 
 export const NODE_TITLE_MAX = 200
 export const NODE_TAGS_MAX = 20
+export const NODE_LINKS_MAX = 100
+export const LINK_LABEL_MAX = 80
 
 /** Types offered in Phase 1 (`lab` exists in the schema but has no UI yet). */
 export const NODE_TYPE_OPTIONS = ['category', 'concept', 'technique', 'challenge'] as const

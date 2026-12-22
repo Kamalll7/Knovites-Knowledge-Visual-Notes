@@ -35,6 +35,24 @@ async function layoutOf(page: Page) {
   )
 }
 
+/** The fit button moves the view a few frames after the click: read once nothing moves any more. */
+async function settledLayout(page: Page) {
+  await settle(page)
+  let previous = ''
+  await expect
+    .poll(
+      async () => {
+        const current = JSON.stringify(await layoutOf(page))
+        const still = current === previous
+        previous = current
+        return still
+      },
+      { intervals: [150] },
+    )
+    .toBe(true)
+  return layoutOf(page)
+}
+
 test('E3: create, format, paste image, drag, resize, reload with identical layout [T4.9, E3, FR-CVS-01..07, FR-TXT-01, FR-IMG-01]', async ({
   page,
 }) => {
@@ -133,8 +151,7 @@ test('E3: create, format, paste image, drag, resize, reload with identical layou
   await page.mouse.click(5, VIEWPORT.height - 5)
   await page.locator('.react-flow__controls-fitview').click()
   await page.mouse.move(5, VIEWPORT.height - 5)
-  await settle(page)
-  const layoutBefore = await layoutOf(page)
+  const layoutBefore = await settledLayout(page)
   const shotBefore = await page
     .getByTestId('canvas-drop-target')
     .screenshot({ animations: 'disabled' })
@@ -148,11 +165,12 @@ test('E3: create, format, paste image, drag, resize, reload with identical layou
   )
   // The panel opens by default at this width: hide it again so the canvas has the same size.
   await page.getByTestId('node-page-panel-toggle').click()
+  // The canvas learns its new width a frame later; fitting before that centers on the old one.
+  await settle(page)
   await page.locator('.react-flow__controls-fitview').click()
   await page.mouse.move(5, VIEWPORT.height - 5)
-  await settle(page)
   expect(await readRootElements(page)).toEqual(finalDoc)
-  expect(await layoutOf(page)).toEqual(layoutBefore)
+  expect(await settledLayout(page)).toEqual(layoutBefore)
   const shotAfter = await page
     .getByTestId('canvas-drop-target')
     .screenshot({ animations: 'disabled' })

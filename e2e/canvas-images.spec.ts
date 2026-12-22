@@ -92,6 +92,9 @@ test.describe('Canvas images [T4.8, FR-IMG-01..05]', () => {
   test('picker, paste, drop, validation, missing-asset Retry, undo, and reload', async ({
     page,
   }) => {
+    // Playwright only intercepts file pickers while someone listens, and turning that on is not
+    // awaited: a picker opened by the very next key press would be cancelled. Keep it on throughout.
+    page.on('filechooser', () => {})
     const errors: string[] = []
     const foreignRequests: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))

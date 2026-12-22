@@ -4,7 +4,7 @@ import type { AssetOperationResult, LoadedPageCanvas, StoreOperationResult } fro
 import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
 import { createEmptyCanvas, type CanvasJson } from '@/domain/schema'
-import type { TreeNode } from '@/domain/tree'
+import { computeBacklinks, type TreeNode } from '@/domain/tree'
 // Type-only imports: the canvas feature itself stays in the lazy chunk.
 import type { CanvasAssetPort, CanvasAssetResult } from '@/features/canvas/canvas-assets'
 import type { CanvasNotice } from '@/features/canvas/CanvasWorkspace'
@@ -43,6 +43,9 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
   const createNode = useWorkspaceStore((s) => s.createNode)
   const renameNode = useWorkspaceStore((s) => s.renameNode)
   const updateNodeMeta = useWorkspaceStore((s) => s.updateNodeMeta)
+  const addNodeLink = useWorkspaceStore((s) => s.addNodeLink)
+  const removeNodeLink = useWorkspaceStore((s) => s.removeNodeLink)
+  const canvasCrossLinks = useWorkspaceStore((s) => s.canvasCrossLinks)
   const { notify } = useToast()
 
   const view = useMemo(
@@ -167,6 +170,11 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
     return ids.flatMap((id) => tree.nodes[id] ?? [])
   }, [tree, view])
 
+  const backlinks = useMemo(
+    () => (activeNodeId === null ? [] : computeBacklinks(tree, canvasCrossLinks, activeNodeId)),
+    [activeNodeId, canvasCrossLinks, tree],
+  )
+
   const canvasUpdatedAt = useMemo(() => {
     const doc = savedDoc?.nodeId === activeNodeId ? savedDoc.doc : loadedCanvas?.doc
     return latestTimestamp(Object.values(doc?.elements ?? {}).map((el) => el.updatedAt))
@@ -189,6 +197,9 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
         ? {
             rename: async (title) => toResult(await renameNode({ nodeId, title })),
             updateMeta: async (patch) => toResult(await updateNodeMeta({ nodeId, ...patch })),
+            addLink: async (to, label) =>
+              toResult(await addNodeLink({ nodeId, to, ...(label ? { label } : {}) })),
+            removeLink: async (link) => toResult(await removeNodeLink({ nodeId, ...link })),
           }
         : {}),
       ...(canAddChild
@@ -200,7 +211,17 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
           }
         : {}),
     }
-  }, [activeNodeId, canAddChild, canEditMeta, createNode, renameNode, updateNodeMeta, view.kind])
+  }, [
+    activeNodeId,
+    addNodeLink,
+    canAddChild,
+    canEditMeta,
+    createNode,
+    removeNodeLink,
+    renameNode,
+    updateNodeMeta,
+    view.kind,
+  ])
 
   const sampleDoc = useMemo(() => createEmptyCanvas(), [])
 
@@ -242,6 +263,8 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
       newerSchemaVersion={targetNewerSchema}
       canvasSlot={canvasSlot}
       canvasUpdatedAt={canvasUpdatedAt}
+      tree={tree}
+      backlinks={backlinks}
       childNodes={childNodes}
       actions={actions}
     />

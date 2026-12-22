@@ -3,6 +3,8 @@ import { HashRouter, Link, Route, Routes, useLocation } from 'react-router'
 import { AppShell } from '@/app/AppShell'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { ThemeProvider } from '@/app/ThemeProvider'
+import { SearchContext } from '@/app/search/search-context'
+import { createSearchService } from '@/app/search/search-service'
 import { ToastHost } from '@/app/ToastHost'
 import {
   createDexieWorkspaceAdapter,
@@ -154,6 +156,9 @@ export function App({ workspaceStore }: AppProps) {
     return createDefaultWorkspaceRuntime()
   })
 
+  const [search] = useState(() => createSearchService(store))
+  useEffect(() => search.start(), [search])
+
   useEffect(() => {
     if (!coordinator) return
 
@@ -186,11 +191,13 @@ export function App({ workspaceStore }: AppProps) {
     <WorkspaceStoreContext.Provider value={store}>
       <ThemeProvider defaultTheme="dark">
         <ToastHost>
-          <HashRouter>
-            <AppShell>
-              <AppRoutes />
-            </AppShell>
-          </HashRouter>
+          <SearchContext.Provider value={search}>
+            <HashRouter>
+              <AppShell>
+                <AppRoutes />
+              </AppShell>
+            </HashRouter>
+          </SearchContext.Provider>
         </ToastHost>
       </ThemeProvider>
     </WorkspaceStoreContext.Provider>

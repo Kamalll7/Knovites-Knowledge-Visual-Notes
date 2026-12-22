@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export type MapOrientationPreference = 'radial' | 'horizontal'
 
@@ -73,6 +73,9 @@ export interface UseMapOrientationPreferenceResult {
   readonly toggleOrientation: () => void
 }
 
+/** Mounted users of the preference: the map and the command palette stay in step. */
+const listeners = new Set<(next: MapOrientationPreference) => void>()
+
 /**
  * React hook for per-device map orientation preference (`T3.3b`, `FR-MAP-04`).
  * Mirrors `ThemeProvider.tsx` synchronous `localStorage` persistence with zero Dexie schema changes.
@@ -85,13 +88,18 @@ export function useMapOrientationPreference(): UseMapOrientationPreferenceResult
   const setOrientation = useCallback((next: MapOrientationPreference) => {
     const sanitized = writeStoredMapOrientation(next)
     setOrientationState(sanitized)
+    for (const listener of listeners) listener(sanitized)
   }, [])
 
   const toggleOrientation = useCallback(() => {
-    setOrientationState((prev) => {
-      const next: MapOrientationPreference = prev === 'radial' ? 'horizontal' : 'radial'
-      return writeStoredMapOrientation(next)
-    })
+    setOrientation(orientation === 'radial' ? 'horizontal' : 'radial')
+  }, [orientation, setOrientation])
+
+  useEffect(() => {
+    listeners.add(setOrientationState)
+    return () => {
+      listeners.delete(setOrientationState)
+    }
   }, [])
 
   return { orientation, setOrientation, toggleOrientation }

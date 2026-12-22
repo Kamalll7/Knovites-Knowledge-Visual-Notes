@@ -70,13 +70,19 @@ export function ActiveTextEditor({
         spellcheck: 'true',
       },
       handleKeyDown: (view, event) => {
-        syncPendingDomSelection(view)
+        if (view.hasFocus()) syncPendingDomSelection(view)
         if (event.key === 'Escape') {
           event.preventDefault()
           onExitRef.current()
           return true
         }
         return false
+      },
+      handleDOMEvents: {
+        blur: (view) => {
+          syncPendingDomSelection(view)
+          return false
+        },
       },
       handlePaste: (_view, event) => {
         const files = clipboardImageFiles(event.clipboardData)

@@ -62,6 +62,7 @@ export function MapRoute() {
   const moveNode = useWorkspaceStore((s) => s.moveNode)
   const reorderNode = useWorkspaceStore((s) => s.reorderNode)
   const deleteNode = useWorkspaceStore((s) => s.deleteNode)
+  const setMapFocusId = useWorkspaceStore((s) => s.setMapFocusId)
   const { resolvedTheme } = useTheme()
   const { orientation, setOrientation } = useMapOrientationPreference()
   const navigate = useNavigate()
@@ -76,6 +77,13 @@ export function MapRoute() {
   const [focusId, setFocusId] = useState<string>(
     () => readMapFocusState(location.state) ?? MAP_ROOT_ID,
   )
+  // A choice in the command palette arrives as a new location while the map is already open.
+  const [seenLocationKey, setSeenLocationKey] = useState(location.key)
+  if (location.key !== seenLocationKey) {
+    setSeenLocationKey(location.key)
+    const requested = readMapFocusState(location.state)
+    if (requested !== null) setFocusId(requested)
+  }
   const [viewMode, setViewMode] = useState<MapViewMode>('map')
   const [expandedOverflowParentIds, setExpandedOverflowParentIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -103,6 +111,7 @@ export function MapRoute() {
   }, [measurer])
 
   const effectiveFocusId = focusId === MAP_ROOT_ID || tree.nodes[focusId] ? focusId : MAP_ROOT_ID
+  useEffect(() => setMapFocusId(effectiveFocusId), [effectiveFocusId, setMapFocusId])
   const focusedNode =
     effectiveFocusId === MAP_ROOT_ID ? null : (tree.nodes[effectiveFocusId] ?? null)
   const siblingIds =

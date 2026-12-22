@@ -38,6 +38,7 @@ import {
   findCanvasFont,
   parseFontSizePx,
 } from '@/features/canvas/canvas-fonts'
+import { syncPendingDomSelection } from '@/features/canvas/sync-dom-selection'
 import { CODE_BLOCK_LANGUAGES } from '@/features/canvas/code-languages'
 import { computeToolbarPlacement } from '@/features/canvas/toolbar-placement'
 import { en } from '@/i18n/en'
@@ -271,7 +272,12 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
 }: TextFormatToolbarProps) {
   const state = useEditorState({ editor, selector: ({ editor: e }) => readFormatState(e) })
   const [linkOpen, setLinkOpen] = useState(false)
-  const chain = () => editor.chain().focus()
+  const chain = () => {
+    // The buttons leave focus in the note, so a selection made just before is not known yet. Once
+    // focus is elsewhere, the editor has read it on `blur` and the DOM selection may be stale.
+    if (editor.view.hasFocus()) syncPendingDomSelection(editor.view)
+    return editor.chain().focus()
+  }
   const sizePx = parseFontSizePx(state.fontSize)
   const setSize = (px: number) => {
     const clamped = Math.min(FONT_SIZE_MAX_PX, Math.max(FONT_SIZE_MIN_PX, Math.round(px)))

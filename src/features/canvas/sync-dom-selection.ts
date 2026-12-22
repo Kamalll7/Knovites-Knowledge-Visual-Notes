@@ -5,12 +5,13 @@ import type { EditorView } from '@tiptap/pm/view'
  * Applies a caret move the browser made but has not reported yet. `End`/`Home`/arrow moves are native
  * and reach ProseMirror through the asynchronous `selectionchange` event; when the next key arrives
  * first (fast typing, or keys queued behind a busy main thread) ProseMirror would act on the old
- * selection, so `End` + `Enter` after selecting a line would delete that line. Call before a key is
- * handled.
+ * selection, so `End` + `Enter` after selecting a line would delete that line. The same goes for focus
+ * moving to the toolbar: the format would miss the text just selected. Call before a key is handled,
+ * before a format is applied, and when the editor loses focus.
  */
 export function syncPendingDomSelection(view: EditorView): void {
   const { selection } = view.state
-  if (view.composing || !(selection instanceof TextSelection) || !view.hasFocus()) return
+  if (view.composing || !(selection instanceof TextSelection)) return
   const dom = view.dom.ownerDocument.getSelection()
   if (!dom?.anchorNode || !dom.focusNode) return
   if (!view.dom.contains(dom.anchorNode) || !view.dom.contains(dom.focusNode)) return

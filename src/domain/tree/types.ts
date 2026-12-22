@@ -4,6 +4,7 @@ import {
   VIRTUAL_ROOT_ID,
   isVirtualRootId,
   type NodeJson,
+  type NodeLink,
   type NodeStatus,
   type NodeType,
   type ParseResult,
@@ -196,6 +197,7 @@ export interface UpdateNodeMetaInput {
   status?: NodeStatus
   color?: string | null
   tags?: readonly string[]
+  links?: readonly NodeLink[]
 }
 
 export interface MoveNodeInput {

@@ -11,8 +11,9 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { VIRTUAL_ROOT_ID, type TreeNode } from '@/domain/tree'
+import { VIRTUAL_ROOT_ID, type Backlink, type TreeNode, type TreeState } from '@/domain/tree'
 import { EditableTitle, MetaPickers, TagEditor } from '@/features/page/NodeHeaderFields'
+import { LinksTab } from '@/features/page/NodeLinksTab'
 import { ChildrenTab, InfoTab } from '@/features/page/NodePanelTabs'
 import type { NodePageActions } from '@/features/page/node-page-actions'
 import { buildMapFocusState } from '@/app/map-focus'
@@ -36,6 +37,8 @@ export interface NodePageShellProps {
   /** Direct children, in sibling order. */
   /** Latest canvas edit (`null` while loading or when nothing was edited yet). */
   readonly canvasUpdatedAt?: string | null
+  readonly tree: TreeState
+  readonly backlinks?: readonly Backlink[]
   readonly childNodes?: readonly TreeNode[]
   /** Offered edits; an action that is not allowed for this page is left out. */
   readonly actions?: Partial<NodePageActions>
@@ -121,6 +124,8 @@ export function NodePageShell({
   defaultPanelOpen,
   canvasSlot,
   canvasUpdatedAt = null,
+  tree,
+  backlinks = [],
   childNodes = [],
   actions = {},
 }: NodePageShellProps) {
@@ -333,7 +338,16 @@ export function NodePageShell({
               className="mt-3 flex min-h-0 flex-1 flex-col text-xs text-muted-foreground"
             >
               {activeTab === 'links' ? (
-                <p>{en.nodePage.linksEmpty}</p>
+                <LinksTab
+                  key={view.nodeId}
+                  tree={tree}
+                  nodeId={view.nodeId}
+                  homeTitle={homeTitle}
+                  links={nodeRecord?.meta.links ?? []}
+                  backlinks={backlinks}
+                  onAddLink={actions.addLink}
+                  onRemoveLink={actions.removeLink}
+                />
               ) : activeTab === 'children' ? (
                 <ChildrenTab key={view.nodeId} nodes={childNodes} onAddChild={actions.addChild} />
               ) : (
