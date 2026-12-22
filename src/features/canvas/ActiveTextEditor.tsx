@@ -1,9 +1,10 @@
 import type { JSONContent } from '@tiptap/core'
-import { EditorContent, useEditor, type Editor } from '@tiptap/react'
+import { EditorContent, useEditor, type Editor, type UseEditorOptions } from '@tiptap/react'
 import { useEffect, useRef } from 'react'
 import { sanitizeEditorContent, type TipTapDoc } from '@/domain/schema'
 import { CodeBlockView } from '@/features/canvas/code-block-view'
 import { clipboardImageFiles } from '@/features/canvas/useCanvasShortcuts'
+import { syncPendingDomSelection } from '@/features/canvas/sync-dom-selection'
 import { createStaticTipTapExtensions } from '@/features/canvas/tiptap-static-extensions'
 
 // Same MIT extension set as the static renderer so edit mode and static mode are identical
@@ -53,7 +54,11 @@ export function ActiveTextEditor({
     onPasteImagesRef.current = onPasteImages
   })
 
-  const editor = useEditor({
+  // The dependency list makes TipTap keep the instance as created. Without it every re-render (each
+  // keystroke, each autosave) pushes the options again, and that `updateState` puts the DOM caret
+  // back to the last known selection: a caret move the browser has not reported yet is undone, so
+  // `End` + `Enter` could replace the selected text. Handlers read refs, so nothing goes stale.
+  const editorOptions: UseEditorOptions = {
     extensions: EDITOR_EXTENSIONS,
     content: initialDoc as JSONContent,
     immediatelyRender: true,
@@ -64,7 +69,8 @@ export function ActiveTextEditor({
         'aria-label': 'Text box editor',
         spellcheck: 'true',
       },
-      handleKeyDown: (_view, event) => {
+      handleKeyDown: (view, event) => {
+        syncPendingDomSelection(view)
         if (event.key === 'Escape') {
           event.preventDefault()
           onExitRef.current()
@@ -84,7 +90,8 @@ export function ActiveTextEditor({
     onUpdate: ({ editor: instance }) => {
       onChangeRef.current(sanitizeEditorContent(instance.getJSON()).doc)
     },
-  })
+  }
+  const editor = useEditor(editorOptions, [elementId])
 
   useEffect(() => {
     // Child effects (EditorContent mounting the view) have run. `focus('end')` places the caret
