@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router'
+import type { ReactNode } from 'react'
 import type { ComputeVisibleResult, MapLayoutResult, TextMeasurerFn } from '@/domain/layout'
 import { MapEdges } from '@/features/map/MapEdges'
 import { MapNodePill } from '@/features/map/MapNodePill'
@@ -30,6 +30,14 @@ export interface MapSvgViewProps {
   readonly onSelectNode?: (nodeId: string) => void
   readonly onOpenNode?: (nodeId: string) => void
   readonly onCreateFirstNode?: () => void
+  readonly welcome?: MapWelcome
+}
+
+/** What an empty map says and offers besides creating a node (`FR-ONB-01`). */
+export interface MapWelcome {
+  readonly message: string
+  readonly actions: ReactNode
+  readonly hideCreate?: boolean
 }
 
 /**
@@ -48,6 +56,7 @@ export function MapSvgView({
   onSelectNode,
   onOpenNode,
   onCreateFirstNode,
+  welcome,
 }: MapSvgViewProps) {
   const palette = MAP_THEME_PALETTES[theme]
   const nonRootCount = visible.orderedIds.filter((id) => visible.nodes[id]?.kind !== 'root').length
@@ -112,16 +121,21 @@ export function MapSvgView({
         <div className="space-y-1.5">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">{en.map.title}</h1>
           <p className="max-w-md text-sm text-muted-foreground">
-            Your knowledge map starts at the root. Create your first node to begin branching out.
+            {welcome?.message ?? en.welcome.emptyBody}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <Button type="button" onClick={onCreateFirstNode} data-testid="create-first-node">
-            Create first node
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/n/demo-ret2win">{en.map.openSampleNode}</Link>
-          </Button>
+          {welcome?.actions}
+          {welcome?.hideCreate ? null : (
+            <Button
+              type="button"
+              variant={welcome?.actions ? 'outline' : 'default'}
+              onClick={onCreateFirstNode}
+              data-testid="create-first-node"
+            >
+              Create first node
+            </Button>
+          )}
         </div>
       </section>
     )

@@ -3,8 +3,16 @@ import { HashRouter, Link, Route, Routes, useLocation } from 'react-router'
 import { AppShell } from '@/app/AppShell'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { ThemeProvider } from '@/app/ThemeProvider'
+import { HomeMapRoute } from '@/app/HomeMapRoute'
 import { SearchContext } from '@/app/search/search-context'
 import { createSearchService } from '@/app/search/search-service'
+import { SyncUiProvider } from '@/app/sync/SyncUiProvider'
+import { SyncContext } from '@/app/sync/sync-context'
+import {
+  createInertSyncStore,
+  createSyncController,
+  type SyncController,
+} from '@/app/sync/sync-store'
 import { ToastHost } from '@/app/ToastHost'
 import {
   createDexieWorkspaceAdapter,
@@ -15,7 +23,6 @@ import {
 import { WorkspaceStoreContext } from '@/app/workspace-context'
 import { VIRTUAL_ROOT_ID } from '@/domain/tree'
 import { NodePageRoute } from '@/app/NodePageRoute'
-import { MapRoute } from '@/features/map/MapRoute'
 import { SettingsPlaceholder } from '@/features/settings/SettingsPlaceholder'
 import { en } from '@/i18n/en'
 import {
@@ -49,7 +56,7 @@ function AppRoutes() {
         path="/"
         element={
           <ErrorBoundary resetKey={location.pathname}>
-            <MapRoute />
+            <HomeMapRoute />
           </ErrorBoundary>
         }
       />
@@ -114,6 +121,7 @@ function detectIndexedDb(): boolean {
 function createDefaultWorkspaceRuntime(): {
   store: WorkspaceStoreApi
   coordinator: TabLockCoordinator | null
+  sync: SyncController | null
 } {
   if (!detectIndexedDb()) {
     return {
@@ -121,6 +129,7 @@ function createDefaultWorkspaceRuntime(): {
         storage: createUnavailableStorageAdapter('IndexedDB is unavailable in this environment.'),
       }),
       coordinator: null,
+      sync: null,
     }
   }
 
@@ -141,6 +150,7 @@ function createDefaultWorkspaceRuntime(): {
   return {
     store,
     coordinator,
+    sync: createSyncController({ db, workspace: store }),
   }
 }
 
@@ -149,12 +159,14 @@ export interface AppProps {
 }
 
 export function App({ workspaceStore }: AppProps) {
-  const [{ store, coordinator }] = useState(() => {
+  const [{ store, coordinator, sync }] = useState(() => {
     if (workspaceStore) {
-      return { store: workspaceStore, coordinator: null }
+      return { store: workspaceStore, coordinator: null, sync: null }
     }
     return createDefaultWorkspaceRuntime()
   })
+
+  const [syncStore] = useState(() => sync?.store ?? createInertSyncStore())
 
   const [search] = useState(() => createSearchService(store))
   useEffect(() => search.start(), [search])
@@ -169,35 +181,50 @@ export function App({ workspaceStore }: AppProps) {
       void coordinator.release()
     }
     window.addEventListener('pagehide', handlePageHide)
+    const handleConnectivity = () => sync?.setOnline(navigator.onLine)
+    const handleVisibility = () => sync?.setVisible(document.visibilityState === 'visible')
+    handleConnectivity()
+    window.addEventListener('online', handleConnectivity)
+    window.addEventListener('offline', handleConnectivity)
+    document.addEventListener('visibilitychange', handleVisibility)
 
     void coordinator.acquire((role) => {
       if (!active) return
       const isReadOnly = role === 'readonly'
       store.getState().setReadOnlyTab(isReadOnly)
-      if (!store.getState().hydrated || !isReadOnly) {
-        void store.getState().hydrate()
-      }
+      const loaded =
+        !store.getState().hydrated || !isReadOnly ? store.getState().hydrate() : Promise.resolve()
+      // Sync works on top of the loaded notes, and only in the tab that may write.
+      void loaded.then(() => (active ? sync?.start(role) : undefined))
     })
 
     return () => {
       active = false
       window.removeEventListener('pagehide', handlePageHide)
+      window.removeEventListener('online', handleConnectivity)
+      window.removeEventListener('offline', handleConnectivity)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      sync?.stop()
       store.getState().dispose()
       void coordinator.release()
     }
-  }, [store, coordinator])
+  }, [store, coordinator, sync])
 
   return (
     <WorkspaceStoreContext.Provider value={store}>
       <ThemeProvider defaultTheme="dark">
         <ToastHost>
-          <SearchContext.Provider value={search}>
-            <HashRouter>
-              <AppShell>
-                <AppRoutes />
-              </AppShell>
-            </HashRouter>
-          </SearchContext.Provider>
+          <SyncContext.Provider value={syncStore}>
+            <SearchContext.Provider value={search}>
+              <HashRouter>
+                <SyncUiProvider>
+                  <AppShell>
+                    <AppRoutes />
+                  </AppShell>
+                </SyncUiProvider>
+              </HashRouter>
+            </SearchContext.Provider>
+          </SyncContext.Provider>
         </ToastHost>
       </ThemeProvider>
     </WorkspaceStoreContext.Provider>

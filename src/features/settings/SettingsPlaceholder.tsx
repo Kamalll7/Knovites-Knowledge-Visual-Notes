@@ -1,6 +1,7 @@
-import { Bell, GitBranch, Monitor, Moon, Sun } from 'lucide-react'
+import { Bell, Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme, type ThemePreference } from '@/app/theme-context'
 import { useToast } from '@/app/toast-context'
+import { ConnectionCard } from '@/features/settings/ConnectionCard'
 import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
 
@@ -76,15 +77,7 @@ export function SettingsPlaceholder() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
-        <div className="flex items-start gap-3">
-          <GitBranch className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-          <div>
-            <h2 className="text-base font-medium text-foreground">{en.settings.connectionTitle}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{en.settings.connectionBody}</p>
-          </div>
-        </div>
-      </div>
+      <ConnectionCard />
     </section>
   )
 }

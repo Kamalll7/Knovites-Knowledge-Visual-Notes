@@ -26,7 +26,7 @@ describe('App shell, routing, theme, toast, and error boundary', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(screen.getByRole('link', { name: 'Open sample node' }))
+    await user.click(screen.getByRole('link', { name: 'Sample Node' }))
     expect(screen.getByRole('heading', { name: 'Node: demo-ret2win' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Settings' }))

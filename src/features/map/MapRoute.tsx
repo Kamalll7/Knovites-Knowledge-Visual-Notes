@@ -26,6 +26,7 @@ import type { NodeStatus, NodeType } from '@/domain/schema'
 import { MapBreadcrumb } from '@/features/map/MapBreadcrumb'
 import { MapHudControls, type MapViewMode } from '@/features/map/MapHudControls'
 import { MapMinimap, type MapMinimapHandle } from '@/features/map/MapMinimap'
+import type { MapWelcome } from '@/features/map/MapSvgView'
 import { MapOutlineView } from '@/features/map/MapOutlineView'
 import { MapViewport, type MapViewportHandle } from '@/features/map/MapViewport'
 import { NodeActionToolbar } from '@/features/map/NodeActionToolbar'
@@ -50,7 +51,7 @@ const PHASE1_NODE_TYPES: readonly Exclude<NodeType, 'lab'>[] = [
  * interactive pan/zoom/semantic-zoom viewport (`T3.5`), breadcrumb + keyboard navigation (`T3.7`),
  * Home (`__root__`) navigation (`M3-HomeRoot`), and empty state (`FR-MAP-12`).
  */
-export function MapRoute() {
+export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
   const tree = useWorkspaceStore((s) => s.tree)
   const rootHome = useWorkspaceStore((s) => s.rootHome)
   const canvasCrossLinks = useWorkspaceStore((s) => s.canvasCrossLinks)
@@ -454,6 +455,7 @@ export function MapRoute() {
             onOpenNode={handleOpenNode}
             onReparentNode={handleDragReparent}
             onCreateFirstNode={handleOpenFirstNodeForm}
+            {...(welcome ? { welcome } : {})}
             onScaleTierChange={handleScaleTierChange}
             onCameraChange={handleCameraChange}
           />

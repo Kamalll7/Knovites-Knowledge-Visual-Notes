@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import { useLocation, useNavigate } from 'react-router'
 import { buildMapFocusState } from '@/app/map-focus'
 import { useMapOrientationPreference } from '@/app/map-preferences'
+import { useSync } from '@/app/sync/sync-context'
 import { useNodeSearch } from '@/app/search/search-context'
 import { getPageRouteForNode } from '@/app/store'
 import { useTheme } from '@/app/theme-context'
@@ -44,6 +45,8 @@ function PaletteBody({
   const mapFocusId = useWorkspaceStore((s) => s.mapFocusId)
   const readOnly = useWorkspaceStore((s) => s.isReadOnlyTab || s.storageError !== null)
   const createNode = useWorkspaceStore((s) => s.createNode)
+  const connected = useSync((s) => s.connection !== null)
+  const syncNow = useSync((s) => s.syncNow)
 
   const [mode, setMode] = useState<'search' | 'new-node'>('search')
   const [query, setQuery] = useState('')
@@ -105,8 +108,15 @@ function PaletteBody({
     {
       id: 'sync-now',
       label: en.search.commands.syncNow,
-      unavailable: en.search.notAvailableYet,
-      run: () => {},
+      ...(readOnly
+        ? { unavailable: en.search.readOnly }
+        : connected
+          ? {}
+          : { unavailable: en.search.notConnected }),
+      run: () => {
+        onClose(true)
+        void syncNow()
+      },
     },
     {
       id: 'open-settings',
