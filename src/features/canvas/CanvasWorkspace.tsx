@@ -92,10 +92,14 @@ import { cn } from '@/ui/lib/utils'
 
 export interface CanvasWorkspaceProps {
   readonly nodeId: string
+  /** A new document with another `revision` came from outside and is merged into this page. */
   readonly initialDoc: CanvasJson
+  readonly revision?: number
   readonly isHome: boolean
   readonly readOnly: boolean
-  readonly onSaveDoc?: (doc: CanvasJson) => Promise<boolean>
+  readonly onSaveDoc?: (doc: CanvasJson, revision: number) => Promise<boolean | 'stale'>
+  /** Hands out the autosave flush, so that a sync includes the latest edits. */
+  readonly onRegisterFlush?: (flush: () => Promise<void>) => () => void
   readonly onSaveStatusChange?: (status: CanvasAutosaveStatus) => void
   /** Image asset access for this page (`FR-IMG`); without it images cannot be imported. */
   readonly assets?: CanvasAssetPort
@@ -196,9 +200,11 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
 function CanvasWorkspaceInner({
   nodeId,
   initialDoc,
+  revision,
   isHome,
   readOnly,
   onSaveDoc,
+  onRegisterFlush,
   onSaveStatusChange,
   assets,
   onNotify,
@@ -207,9 +213,16 @@ function CanvasWorkspaceInner({
   const { gridVisible, toggleGrid } = useCanvasGridPreference()
   const reactFlow = useReactFlow()
   const { optionsStore } = useReactFlowStoreApi()
-  const { doc, updateDoc } = useCanvasAutosave({
+  const externalChangeRef = useRef<(next: CanvasJson) => void>(() => {})
+  const handleExternalChange = useCallback(
+    (next: CanvasJson) => externalChangeRef.current(next),
+    [],
+  )
+  const { doc, updateDoc, flush } = useCanvasAutosave({
     nodeId,
     initialDoc,
+    revision,
+    onExternalChange: handleExternalChange,
     readOnly,
     onSaveDoc,
     onSaveStatusChange,
@@ -330,6 +343,28 @@ function CanvasWorkspaceInner({
       sessionStartRef.current = null
     }
   }, [activeEditingId, commitSession])
+
+  useEffect(() => {
+    externalChangeRef.current = (next) => {
+      const editing = editingRef.current
+      const before = editing === null ? undefined : docRef.current.elements[editing]
+      const after = editing === null ? undefined : next.elements[editing]
+      // Older snapshots do not contain the incoming change, so undoing to them would remove it.
+      historyRef.current = EMPTY_CANVAS_HISTORY
+      if (sessionStartRef.current !== null) sessionStartRef.current = next
+      docRef.current = next
+      // The open editor would write its old text back over the incoming one.
+      if (
+        before?.type === 'text' &&
+        after?.type === 'text' &&
+        JSON.stringify(before.content) !== JSON.stringify(after.content)
+      ) {
+        setEditingId(null)
+      }
+    }
+  }, [])
+
+  useEffect(() => onRegisterFlush?.(flush), [flush, onRegisterFlush])
 
   const stepHistory = useCallback(
     (direction: 'undo' | 'redo'): boolean => {

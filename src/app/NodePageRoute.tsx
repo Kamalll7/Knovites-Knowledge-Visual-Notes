@@ -4,6 +4,8 @@ import type { AssetOperationResult, LoadedPageCanvas, StoreOperationResult } fro
 import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
 import { createEmptyCanvas, type CanvasJson } from '@/domain/schema'
+import { en } from '@/i18n/en'
+import { Button } from '@/ui/components/button'
 import { computeBacklinks, type TreeNode } from '@/domain/tree'
 // Type-only imports: the canvas feature itself stays in the lazy chunk.
 import type { CanvasAssetPort, CanvasAssetResult } from '@/features/canvas/canvas-assets'
@@ -53,6 +55,11 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
     [tree, rootHome, hydrated, rawNodeId],
   )
 
+  const canvasRevision = useWorkspaceStore((s) => s.canvasRevisions[rawNodeId] ?? 0)
+  const registerPageFlush = useWorkspaceStore((s) => s.registerPageFlush)
+  const [loadFailedFor, setLoadFailedFor] = useState<string | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+
   const [loadedState, setLoadedState] = useState<{
     readonly nodeId: string
     readonly result: LoadedPageCanvas
@@ -74,29 +81,26 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
       .then((result) => {
         if (cancelled) return
         setLoadedState({ nodeId: activeNodeId, result })
+        setLoadFailedFor(null)
         setCanvasSaveStatus('idle')
       })
       .catch(() => {
-        if (cancelled) return
-        setLoadedState({
-          nodeId: activeNodeId,
-          result: {
-            nodeId: activeNodeId,
-            exists: false,
-            doc: createEmptyCanvas(),
-            corrupt: false,
-          },
-        })
-        setCanvasSaveStatus('error')
+        if (!cancelled) setLoadFailedFor(activeNodeId)
       })
 
     return () => {
       cancelled = true
+    }
+    // A new revision is a version from GitHub: load it, and the open canvas merges it in.
+  }, [activeNodeId, canvasRevision, loadAttempt, loadPageCanvas])
+
+  useEffect(() => {
+    return () => {
       // Never reuse this copy: edits made since are only in storage. Going back to this node before
       // the next one has loaded would otherwise reopen the old content, and saving would keep it.
       setLoadedState(null)
     }
-  }, [activeNodeId, loadPageCanvas])
+  }, [activeNodeId])
 
   const loadedCanvas =
     activeNodeId !== null && loadedState?.nodeId === activeNodeId ? loadedState.result : null
@@ -117,10 +121,11 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
     targetNewerSchema !== undefined
 
   const handleSaveDoc = useCallback(
-    async (nextDoc: CanvasJson): Promise<boolean> => {
+    async (nextDoc: CanvasJson, revision: number): Promise<boolean | 'stale'> => {
       if (activeNodeId === null || isReadOnly) return false
-      const result = await savePageCanvas(activeNodeId, nextDoc)
+      const result = await savePageCanvas(activeNodeId, nextDoc, revision)
       if (result.ok) setSavedDoc({ nodeId: activeNodeId, doc: nextDoc })
+      else if (result.reason === 'stale_canvas') return 'stale'
       return result.ok
     },
     [activeNodeId, isReadOnly, savePageCanvas],
@@ -242,6 +247,8 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
           key={activeNodeId}
           nodeId={activeNodeId}
           initialDoc={loadedCanvas.doc}
+          revision={loadedCanvas.revision}
+          onRegisterFlush={registerPageFlush}
           isHome={view.kind === 'home'}
           readOnly={isReadOnly}
           onSaveDoc={handleSaveDoc}
@@ -250,6 +257,18 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
           onNotify={handleNotify}
         />
       </Suspense>
+    ) : loadFailedFor !== null && loadFailedFor === activeNodeId ? (
+      <div
+        role="alert"
+        data-testid="canvas-load-failed"
+        className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center"
+      >
+        <p className="text-sm font-medium">{en.nodePage.loadFailedTitle}</p>
+        <p className="text-muted-foreground max-w-sm text-sm">{en.nodePage.loadFailedBody}</p>
+        <Button size="sm" variant="outline" onClick={() => setLoadAttempt((n) => n + 1)}>
+          {en.nodePage.retry}
+        </Button>
+      </div>
     ) : (
       <NodePageCanvasSkeleton />
     )

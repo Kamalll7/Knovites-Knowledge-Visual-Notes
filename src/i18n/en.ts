@@ -63,6 +63,10 @@ export const en = {
     },
   },
   nodePage: {
+    loadFailedTitle: 'This page could not be loaded',
+    loadFailedBody:
+      'Its content is still on GitHub and could not be downloaded, or this browser could not read it. Nothing was changed.',
+    retry: 'Try again',
     titlePrefix: 'Node',
     homeBadge: 'Home page',
     subtitle: 'Freeform node canvas workspace.',
