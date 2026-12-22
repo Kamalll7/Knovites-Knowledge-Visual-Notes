@@ -1,11 +1,13 @@
-import { CloudOff, Compass, FileText, Moon, Settings, Sun } from 'lucide-react'
+import { CloudOff, Compass, FileText, Moon, Search, Settings, Sun } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
+import { useSearchDialog } from '@/app/search/useSearchDialog'
 import { StorageStatusBanner } from '@/app/StorageStatusBanner'
 import { UNDO_DELETE_TIMEOUT_MS } from '@/app/store'
 import { useTheme } from '@/app/theme-context'
 import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
+import { CommandPalette } from '@/features/search/CommandPalette'
 import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
 import { cn } from '@/ui/lib/utils'
@@ -16,6 +18,9 @@ const NAV_ITEMS = [
   { to: '/settings', label: en.nav.settings, icon: Settings, end: true },
 ] as const
 
+const SEARCH_KEYS =
+  typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { resolvedTheme, toggleTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
@@ -24,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const lastUndoResult = useWorkspaceStore((state) => state.lastUndoResult)
   const undoDelete = useWorkspaceStore((state) => state.undoDelete)
   const clearLastUndoResult = useWorkspaceStore((state) => state.clearLastUndoResult)
+  const search = useSearchDialog()
   const activeUndoToastIdRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -118,6 +124,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="open-search"
+              aria-label={en.search.open}
+              aria-keyshortcuts="Control+K Meta+K"
+              title={`${en.search.open} (${SEARCH_KEYS})`}
+              onClick={() => search.setOpen(true)}
+            >
+              <Search className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{en.search.open}</span>
+              <kbd className="hidden font-sans text-[11px] text-muted-foreground md:inline">
+                {SEARCH_KEYS}
+              </kbd>
+            </Button>
             <span
               title={en.sync.localOnlyHint}
               className="hidden items-center gap-1.5 rounded-sm border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground sm:inline-flex"
@@ -154,6 +176,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {children}
       </main>
+
+      <CommandPalette
+        open={search.open}
+        onOpenChange={search.setOpen}
+        onReturnFocus={search.returnFocus}
+      />
     </div>
   )
 }
