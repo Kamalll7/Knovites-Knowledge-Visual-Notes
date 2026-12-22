@@ -200,7 +200,7 @@ Semua task M6 mengikuti hasil spike S1 (`docs/spikes/s1-github.md`). Jika ada pe
 - **T6.9** Integrasi merge pada pull-merge dan UI konflik (FR-SYNC-05, FR-CNF-02, 03).
 - **T6.10** Konflik struktural (FR-CNF-04) dan fixture integrasi (FR-CNF-05).
 - **T6.11** QA manual dengan repo sungguhan (`testing.md` §9.7), perbaiki temuan. **Checkpoint pemilik.**
-- **Done when:** S3 dan S4 (kriteria sukses) tercapai, semua FR-SYNC dan FR-CNF P0 lulus, e2e E7 sampai E10 hijau. *Status 2026-12-22: T6.1–T6.11 selesai di branch `m6-sync` (PR #3). E7–E10 hijau dan keenam skenario `testing.md` §9.7 lulus di repo sungguhan. Menunggu checkpoint pemilik.*
+- **Done when:** S3 dan S4 (kriteria sukses) tercapai, semua FR-SYNC dan FR-CNF P0 lulus, e2e E7 sampai E10 hijau. *Status 2026-12-22: T6.1–T6.11 selesai di branch `m6-sync` (PR #3). E7–E10 hijau dan skenario 2–7 `testing.md` §9.7 lulus di repo sungguhan. Skenario 1 (repo kosong) dijalankan sekali: isi repo benar, tetapi pemeriksaan di tesnya sendiri gagal karena daftar commit GitHub terlambat; tesnya sudah diperbaiki, belum diulang karena butuh repo kosong baru. Menunggu checkpoint pemilik.*
 
 ### M7 — Export, settings, dan polish
 
