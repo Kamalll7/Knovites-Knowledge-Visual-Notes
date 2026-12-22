@@ -75,6 +75,24 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-22 — Sinkronisasi GitHub (M6)
+
+- Task: T6.1–T6.10 / FR-ONB-01..08, FR-SYNC-01..09, FR-CNF-01..05
+- Keputusan sementara (opsi paling sederhana):
+  1. **Fake GitHub buatan sendiri, bukan msw.** Satu kelas tanpa dependency melayani tes unit (`fetch`) dan e2e (`page.route`). Hash tree-nya sama dengan `git write-tree`.
+  2. **Pull dan push berhenti selama ada konflik terbuka dan selama jendela Undo hapus 10 detik.** Editing tetap bisa.
+  3. **Dua versi elemen (Keep both):** salinan GitHub ditaruh di kanan elemen pengguna. Penandanya bingkai `warning` untuk teks dan alt "Conflict copy" untuk gambar, jadi format file tidak berubah.
+  4. **"For all" tidak pernah menghapus catatan.** Catatan yang dihapus di sini tetapi diubah di GitHub hanya terhapus bila "Delete note" dipilih langsung.
+  5. **Pindah ke repo lain** menanyakan nasib catatan di browser: tambahkan ke repo baru atau hapus dari browser. "Tambahkan" tidak tersedia bila ada halaman yang belum pernah diunduh dari repo lama.
+  6. **File rusak di GitHub tidak pernah ditimpa.** Edit lokal pada file itu tetap berstatus pending.
+  7. **File biasa yang menempati nama folder** tidak ditimpa. Panel sync menampilkannya sebagai "Not sent".
+  8. **Take over:** tab lama menjadi read-only dan sync-nya berhenti. Hanya tab penulis yang sync, menghubungkan, atau memutus.
+  9. **Order kembar:** `reorderNode` memberi kunci baru hanya pada sibling yang terdampak. Tetap `order_collision` bila sibling yang harus berubah adalah node read-only.
+  10. **`Ctrl/Cmd+S` tanpa koneksi** menyimpan edit yang tertunda dan memberi tahu bahwa catatan hanya ada di browser.
+  11. Tombol "Open sample node" di peta kosong diganti pilihan sambutan (FR-ONB-01). Tautan "Sample Node" di bar atas masih ada sampai M7.
+- Belum terbukti: `permissions.push` di `GET /repos` mungkin menggambarkan hak pengguna, bukan hak token. Bila token ternyata hanya bisa membaca, kegagalan baru muncul saat push pertama (403) dengan pesan yang sesuai. Diperiksa di T6.11.
+- Perlu keputusan pemilik: tidak. Yang dibutuhkan untuk T6.11 adalah repo privat kosong beserta tokennya.
+
 ### 2026-12-22 — Pencarian dan link silang (M5)
 - Task: T5.1, T5.2, T5.3 / FR-SRC-01 sampai 04, FR-LNK-01 sampai 03
 - Ambiguitas dan keputusan sementara (opsi paling sederhana):

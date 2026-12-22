@@ -79,7 +79,7 @@ Pakai versi stabil terbaru saat inisialisasi, kunci dengan lockfile, dan jangan 
 - **GitHub:** klien `fetch` tipis buatan sendiri langsung dari browser (menggantikan Octokit, disetujui pemilik 2026-12-22, ADR 0004), memakai fine-grained PAT untuk satu repo (Contents: read/write, Metadata: read). Tanpa OAuth app dan tanpa proxy di Phase 1.
 - **UI:** Tailwind CSS, shadcn/ui (Radix), lucide-react, Framer Motion untuk UI non-peta. Animasi peta memakai d3 atau `requestAnimationFrame` sendiri.
 - **Font:** self-hosted lewat `@fontsource` (Inter, Lora, JetBrains Mono, Caveat, dan 1-2 lainnya). Tidak ada request ke CDN font.
-- **Pengujian:** Vitest, Testing Library, Playwright, msw, fast-check.
+- **Pengujian:** Vitest, Testing Library, Playwright, fast-check, dan fake GitHub buatan sendiri.
 - **Kualitas:** ESLint, Prettier, `tsc --noEmit`. Dilarang memakai `any` tanpa komentar alasan.
 - **Hosting:** statis (GitHub Pages atau Cloudflare Pages).
 
@@ -107,7 +107,7 @@ knovites/
     ├── features/          # map, page, canvas, onboarding, search, settings, sync-status
     ├── ui/                # komponen bersama dan design tokens
     ├── i18n/
-    └── testing/           # fixture, dataset generator, fake GitHub (msw)
+    └── testing/           # fixture, dataset generator, fake GitHub
 ```
 
 ### 4.2 Aturan layer

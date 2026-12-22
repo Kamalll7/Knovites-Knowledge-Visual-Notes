@@ -19,9 +19,9 @@ Agent tidak bisa menilai hasil hanya dari membaca kode, jadi setiap perilaku pen
 - **Sync planner:** changeset dari record dirty; hitung SHA blob cocok dengan vektor uji Git yang diketahui.
 - **Pencarian:** flatten teks dari JSON TipTap; boost dan fuzzy.
 
-### 9.3 Fake GitHub (msw)
+### 9.3 Fake GitHub
 
-Dibangun di `src/testing/fake-github` dan dipakai tes integrasi serta e2e. Berupa penyimpanan in-memory berperilaku seperti Git: blob, tree, commit, ref dengan SHA benar. Endpoint: get repo, get ref, update ref (menolak non-fast-forward), get dan create commit, get tree (rekursif, dengan opsi `truncated`), get dan create tree (mendukung `base_tree` dan `sha: null`), get dan create blob, put contents (inisialisasi repo kosong), list commits per path.
+Dibangun di `src/testing/fake-github` tanpa dependency (bukan msw, lihat `open-questions.md` 2026-12-22 M6) dan dipakai tes integrasi (lewat `fetch`) serta e2e (lewat `page.route`). Berupa penyimpanan in-memory berperilaku seperti Git: blob, tree, commit, ref dengan SHA benar. Endpoint: get repo, get ref, update ref (menolak non-fast-forward), get dan create commit, get tree (rekursif, dengan opsi `truncated`), get dan create tree (mendukung `base_tree` dan `sha: null`), get dan create blob, put contents (inisialisasi repo kosong), list commits per path.
 
 Perilaku fake harus **disesuaikan dengan temuan spike S1** (`plan.md`), bukan dengan asumsi. Jika spike menunjukkan perilaku API yang berbeda, fake diperbarui mengikutinya.
 

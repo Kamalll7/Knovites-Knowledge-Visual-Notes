@@ -33,7 +33,7 @@ Istilah: `base` = SHA commit terakhir yang berhasil disinkronkan. `HEAD` = SHA u
 - **FR-SYNC-03 (P0) Push** (satu siklus = satu commit):
   1. Ambil snapshot changeset dari record dirty dan `pendingDeletes`.
   2. Hitung SHA blob Git secara lokal (SHA-1 atas header `blob <panjang>`, byte nol, lalu isi file). Lewati file yang SHA-nya sudah sama dengan yang ada di repo.
-  3. Buat blob untuk file baru atau berubah (JSON sebagai utf-8, aset sebagai base64), konkurensi 4.
+  3. Kirim JSON inline di `POST /git/trees` (ADR 0004). Aset dibuat sebagai blob base64, konkurensi 4.
   4. Ambil ref terbaru. Jika SHA tidak sama dengan `base`: lakukan pull-merge (FR-SYNC-05) lebih dulu, lalu ulangi dari langkah 1.
   5. Buat tree dengan `base_tree` = tree dari `base`. Entri berbentuk `path`, `mode` 100644, `type` blob, `sha`. Penghapusan memakai `sha: null`. Pemindahan = hapus path lama + path baru yang merujuk blob SHA yang sama.
   6. Buat commit dengan `parents: [base]`. Pesan otomatis: baris pertama maksimal 72 karakter (contoh: `knovites: update ret2win, add 2 images`), badan berisi daftar path (maksimal 20).

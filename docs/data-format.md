@@ -170,7 +170,7 @@ Harus deterministik supaya diff Git bersih:
 
 Index pencarian, backlink, daftar children, posisi node di peta, viewport, token, dan setting perangkat. Semuanya dihitung ulang atau disimpan lokal.
 
-### 5.9 Skema database lokal (Dexie v3)
+### 5.9 Skema database lokal (Dexie v4)
 
 - `nodes`: `id` (PK), `path` (indeks), `basePath` (path folder saat sync terakhir atau `null`), `parentId` (indeks), `dirty` (`0 | 1`, indeks), `deletedAt` (`0` bila aktif atau epoch ms saat menunggu jendela Undo 10 detik, indeks), `meta` (isi `node.json` hasil parse atau fallback read-only), `rawNodeJson` (teks mentah file agar node `corrupt` / `newer-schema` tidak pernah ditimpa), `baseBlobSha`, `corrupt`, `corruptErrors` (opsional), `newerSchemaVersion` (opsional), `extraFiles` (daftar file tak dikenal di folder node), `hasCanvas`. **Root virtual `'__root__'` tidak memiliki baris di tabel `nodes`.**
 - `canvases`: `nodeId` (PK), `path` (indeks), `basePath` (path folder node saat sync terakhir atau `null`), `dirty` (`0 | 1`, indeks), `deletedAt` (`0` atau epoch ms, indeks), `doc`, `rawJson` (teks mentah bila `corrupt` / `newer-schema`), `baseBlobSha`, `loaded`, `corrupt`, `corruptErrors` (opsional), `newerSchemaVersion` (opsional). Mendukung halaman home root virtual dengan `nodeId = '__root__'`, `path = ''`, dan `basePath = '' | null` (tanpa baris di `nodes`; path file repo selalu `'canvas.json'` tanpa leading slash; dibuat malas saat pertama kali diedit).
@@ -181,5 +181,11 @@ Index pencarian, backlink, daftar children, posisi node di peta, viewport, token
 - `errorLog`: `++id` (PK), `timestamp`, `level`, `code`, `message`, `context` — dipangkas otomatis maksimal 100 entri terbaru.
 
 Migrasi Dexie `v2 -> v3` bersifat non-destruktif: seluruh tabel, indeks, dan data M2 yang sudah ada dipertahankan utuh, sambil menormalkan kontrak record `nodeId = '__root__'` agar bebas leading slash.
+
+Dexie `v4` (M6) hanya menambah tabel dan kolom, data lama tidak berubah:
+
+- `blobs`: `sha` (PK), teks isi blob dari GitHub. Cache agar impor yang terhenti bisa dilanjutkan tanpa mengunduh ulang.
+- `assets.blob` boleh `null`: gambar dikenal dari tree GitHub tetapi belum diunduh.
+- `settings` juga menyimpan `sync.connection` (repo, branch, token), `sync.baseTree` (path ke SHA pada commit dasar), `sync.autoSyncSeconds`, dan `workspace.demo`. Token tidak disimpan di tempat lain.
 
 Isi versi dasar (base) untuk three-way merge tidak disimpan lokal. Ia diambil ulang dari GitHub lewat `baseBlobSha` saat merge dibutuhkan (blob Git tidak pernah berubah).
