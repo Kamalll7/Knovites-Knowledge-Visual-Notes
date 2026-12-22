@@ -107,6 +107,8 @@ export interface TreeBuildEntry {
   path: string
   /** Set true ONLY for the virtual root (`'__root__'`) home entry (`path: ''`), never for a regular node folder. */
   isVirtualRoot?: boolean
+  /** ID the node had before its `node.json` became unreadable, so that links and open pages stay. */
+  knownId?: string
   node?: NodeJson
   parseResult?: ParseResult<NodeJson>
   corrupt?: boolean

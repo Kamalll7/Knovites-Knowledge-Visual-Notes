@@ -949,6 +949,7 @@ export async function loadTreeBuildEntries(db: KnovitesDatabase): Promise<TreeBu
     if (node.newerSchemaVersion !== undefined) {
       entries.push({
         path: node.path,
+        knownId: node.id,
         parseResult: {
           status: 'newer-schema',
           schemaVersion: node.newerSchemaVersion,
@@ -963,6 +964,7 @@ export async function loadTreeBuildEntries(db: KnovitesDatabase): Promise<TreeBu
     if (node.corrupt) {
       entries.push({
         path: node.path,
+        knownId: node.id,
         parseResult: {
           status: 'corrupt',
           errors: node.corruptErrors ?? [],

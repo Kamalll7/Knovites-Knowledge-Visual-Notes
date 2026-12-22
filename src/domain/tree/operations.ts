@@ -551,7 +551,7 @@ export function buildTree(
   // Pass 2: assign deterministic read-only IDs for corrupt / newer-schema nodes
   for (const item of acceptedByPath.values()) {
     if (!item.corrupt) continue
-    let nodeId = `__corrupt__:${item.path}`
+    let nodeId = item.entry.knownId ?? `__corrupt__:${item.path}`
     while (usedIds.has(nodeId) || nodeId in nodes) {
       nodeId = `${nodeId}_dup`
     }
