@@ -3,6 +3,7 @@ import { applyDatabaseMigrations } from '@/storage/migrations'
 import {
   CURRENT_DB_SCHEMA_VERSION,
   DEFAULT_DB_NAME,
+  type BlobCacheRecord,
   type ErrorLogRecord,
   type PendingDeleteRecord,
   type SettingRecord,
@@ -22,6 +23,7 @@ export class KnovitesDatabase extends Dexie {
   declare syncState: EntityTable<SyncStateRecord, 'id'>
   declare settings: EntityTable<SettingRecord, 'key'>
   declare errorLog: EntityTable<ErrorLogRecord, 'id'>
+  declare blobs: EntityTable<BlobCacheRecord, 'sha'>
 
   constructor(name: string = DEFAULT_DB_NAME, options?: DexieOptions) {
     super(name, options)

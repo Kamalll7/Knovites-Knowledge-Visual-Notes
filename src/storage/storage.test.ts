@@ -968,11 +968,11 @@ describe('storage (Dexie repository & migrations) [T2.1]', () => {
       })
       m2Db.close()
 
-      // 2. Open with current KnovitesDatabase (CURRENT_DB_SCHEMA_VERSION = 3)
+      // 2. Open with current KnovitesDatabase (CURRENT_DB_SCHEMA_VERSION = 4)
       const upgradedDb = createKnovitesDatabase(dbName, { indexedDB, IDBKeyRange })
       await upgradedDb.open()
       expect(upgradedDb.verno).toBe(CURRENT_DB_SCHEMA_VERSION)
-      expect(CURRENT_DB_SCHEMA_VERSION).toBe(3)
+      expect(CURRENT_DB_SCHEMA_VERSION).toBe(4)
 
       // All M2 rows must survive completely intact
       const nodeAfter = await upgradedDb.nodes.get(nodeId)

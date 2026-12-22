@@ -1,6 +1,6 @@
 import type { CanvasJson, NodeJson, SchemaIssue } from '@/domain/schema'
 
-export const CURRENT_DB_SCHEMA_VERSION = 3
+export const CURRENT_DB_SCHEMA_VERSION = 4
 export const DEFAULT_DB_NAME = 'knovites-local'
 export const MAX_ERROR_LOG_ENTRIES = 100
 export const ROOT_EXTRA_FILES_SETTING_KEY = 'workspace.rootExtraFiles' as const
@@ -21,6 +21,8 @@ export interface StoredNodeRecord {
   corrupt: boolean
   corruptErrors?: SchemaIssue[]
   newerSchemaVersion?: number
+  /** GitHub holds an invalid version of this file, so the local edits are not pushed (`FR-SYNC-09`). */
+  remoteInvalid?: boolean
   extraFiles: string[]
   hasCanvas: boolean
   /** `0` when active, positive epoch ms when soft-deleted awaiting 10s Undo window. */
@@ -38,10 +40,13 @@ export interface StoredCanvasRecord {
   rawJson: string
   baseBlobSha: string | null
   dirty: IndexedFlag
+  /** `false` while only `baseBlobSha` is known and the content is still on GitHub (`FR-SYNC-02`). */
   loaded: boolean
   corrupt: boolean
   corruptErrors?: SchemaIssue[]
   newerSchemaVersion?: number
+  /** See `StoredNodeRecord.remoteInvalid`. */
+  remoteInvalid?: boolean
   /** `0` when active, positive epoch ms when soft-deleted awaiting 10s Undo window. */
   deletedAt: number
 }
@@ -53,7 +58,8 @@ export interface StoredAssetRecord {
   path: string
   /** Full repo-relative asset path at last sync (without leading slash), or `null` if never synced. */
   basePath: string | null
-  blob: Uint8Array | Blob
+  /** `null` until the image is downloaded from GitHub; `sha` is set then. */
+  blob: Uint8Array | Blob | null
   sha: string | null
   dirty: IndexedFlag
   /** `0` when active, positive epoch ms when soft-deleted awaiting 10s Undo window. */
@@ -73,6 +79,12 @@ export interface SyncStateRecord {
   baseCommitSha: string | null
   lastSyncedAt: string | null
   pendingMerge: unknown | null
+}
+
+/** Downloaded text kept until the pull that needs it is complete, so a pull can resume. */
+export interface BlobCacheRecord {
+  sha: string
+  text: string
 }
 
 export interface SettingRecord {
@@ -139,7 +151,7 @@ export interface DirtyCanvasFile {
 export interface DirtyAssetFile {
   nodeId: string
   path: string
-  blob: Uint8Array | Blob
+  blob: Uint8Array | Blob | null
   sha: string | null
 }
 

@@ -137,6 +137,12 @@ function assertWritableCanvas(canvas: StoredCanvasRecord | undefined, targetPath
   }
 }
 
+function assertLoadedCanvas(canvas: StoredCanvasRecord | undefined, targetPath: string): void {
+  if (canvas && !canvas.loaded) {
+    throw new Error(`Refusing to overwrite canvas at "${targetPath}" before it is downloaded.`)
+  }
+}
+
 function parseStoredRootExtraFiles(raw: unknown): string[] {
   if (!Array.isArray(raw)) return []
   const extras = new Set<string>()
@@ -590,6 +596,7 @@ export async function applyChangeset(
           baseBlobSha: existingById?.baseBlobSha ?? null,
           dirty: 1,
           corrupt: false,
+          ...(existingById?.remoteInvalid ? { remoteInvalid: true } : {}),
           extraFiles: existingById?.extraFiles ?? existingAtPath?.extraFiles ?? [],
           hasCanvas: existingById?.hasCanvas ?? existingAtPath?.hasCanvas ?? false,
           deletedAt: 0,
@@ -607,6 +614,7 @@ export async function applyChangeset(
           const existingRootCanvas =
             canvasByPath.get('') ?? (await db.canvases.get(VIRTUAL_ROOT_ID))
           assertWritableCanvas(existingRootCanvas, upsert.path)
+          assertLoadedCanvas(existingRootCanvas, upsert.path)
 
           const parsed = parseCanvasJson(upsert.content)
           if (parsed.status !== 'ok') {
@@ -623,6 +631,7 @@ export async function applyChangeset(
             dirty: 1,
             loaded: true,
             corrupt: false,
+            ...(existingRootCanvas?.remoteInvalid ? { remoteInvalid: true } : {}),
             deletedAt: 0,
           }
 
@@ -636,6 +645,7 @@ export async function applyChangeset(
         const existingCanvas = canvasByPath.get(nodePath)
         assertWritableNode(ownerNode, upsert.path)
         assertWritableCanvas(existingCanvas, upsert.path)
+        assertLoadedCanvas(existingCanvas, upsert.path)
         if (!ownerNode) {
           throw new Error(`Cannot store canvas.json without node at "${nodePath}".`)
         }
@@ -657,6 +667,7 @@ export async function applyChangeset(
           dirty: 1,
           loaded: true,
           corrupt: false,
+          ...(existingCanvasById?.remoteInvalid ? { remoteInvalid: true } : {}),
           deletedAt: 0,
         }
 
@@ -829,7 +840,7 @@ export async function loadAssetBlob(
   path: string,
 ): Promise<Blob | null> {
   const record = await db.assets.get([nodeId, assertAssetPath(path)])
-  if (!record || record.deletedAt !== 0) return null
+  if (!record || record.deletedAt !== 0 || record.blob === null) return null
   const extension = record.path.slice(record.path.lastIndexOf('.') + 1)
   const type = ASSET_MIME_BY_EXTENSION[extension] ?? 'application/octet-stream'
   if (record.blob instanceof Blob) {
@@ -855,7 +866,11 @@ export async function putAssetIfAbsent(
   const bytes = new Uint8Array(await blob.arrayBuffer())
   return db.transaction('rw', db.assets, async () => {
     const existing = await db.assets.get([nodeId, normalized])
-    if (existing && existing.deletedAt === 0) return 'exists'
+    if (existing && existing.deletedAt === 0) {
+      // Known from GitHub but not downloaded yet: the same name means the same content.
+      if (existing.blob === null) await db.assets.put({ ...existing, blob: bytes })
+      return 'exists'
+    }
     await db.assets.put({
       nodeId,
       path: normalized,

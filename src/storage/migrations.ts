@@ -38,6 +38,12 @@ export const DB_V3_STORES: Record<string, string> = {
   ...DB_V2_STORES,
 }
 
+/** Dexie v4 only adds the download cache for GitHub blobs; existing data stays untouched. */
+export const DB_V4_STORES: Record<string, string> = {
+  ...DB_V3_STORES,
+  blobs: 'sha',
+}
+
 function toIndexedFlag(value: unknown): 0 | 1 {
   return value === true || value === 1 ? 1 : 0
 }
@@ -186,5 +192,9 @@ export function applyDatabaseMigrations(
 
   if (targetVersion >= 3) {
     db.version(3).stores(DB_V3_STORES).upgrade(upgradeV2ToV3)
+  }
+
+  if (targetVersion >= 4) {
+    db.version(4).stores(DB_V4_STORES)
   }
 }
