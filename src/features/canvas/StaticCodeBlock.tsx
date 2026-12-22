@@ -1,5 +1,6 @@
-import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CHECK_ICON, COPY_ICON, ICON_SVG_ATTRS } from '@/features/canvas/code-block-view'
+import { highlightCode } from '@/features/canvas/code-highlight'
 import { codeLanguageLabel } from '@/features/canvas/code-languages'
 import { en } from '@/i18n/en'
 
@@ -27,7 +28,6 @@ function Icon({ shapes }: { readonly shapes: typeof COPY_ICON }) {
 export interface StaticCodeBlockProps {
   readonly language: string | null
   readonly code: string
-  readonly children?: ReactNode
 }
 
 /**
@@ -35,7 +35,8 @@ export interface StaticCodeBlockProps {
  * the language and a copy button. The overlay is absolutely positioned so static and edit layouts
  * stay identical (`FR-TXT-08`).
  */
-export function StaticCodeBlock({ language, code, children }: StaticCodeBlockProps) {
+export function StaticCodeBlock({ language, code }: StaticCodeBlockProps) {
+  const segments = useMemo(() => highlightCode(language, code), [language, code])
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(
@@ -61,7 +62,17 @@ export function StaticCodeBlock({ language, code, children }: StaticCodeBlockPro
   return (
     <div className="knovites-code-block" data-language={language ?? undefined}>
       <pre>
-        <code className={languageClass}>{children}</code>
+        <code className={languageClass}>
+          {segments.map(({ text, className }, index) =>
+            className ? (
+              <span key={index} className={className}>
+                {text}
+              </span>
+            ) : (
+              text
+            ),
+          )}
+        </code>
       </pre>
       <div className="knovites-code-actions nodrag nopan" contentEditable={false}>
         <span data-testid="code-block-language" className="knovites-code-language">

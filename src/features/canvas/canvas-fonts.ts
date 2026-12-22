@@ -4,9 +4,8 @@
  * are quoted (a bare `Source Serif 4` would be an invalid CSS identifier).
  *
  * Inter is the default font (`FR-TXT-04`): choosing it removes the attribute instead of storing it.
- * Self-hosted `@fontsource-variable/*` files for the five non-default fonts need owner approval of
- * new dependencies (see `docs/open-questions.md`, 2026-12-02); until then the stacks fall back to
- * the platform fonts listed after the primary family.
+ * The font files are self-hosted (`canvas-font-faces.ts`, ADR 0005); the families after the primary
+ * one are only used until a file has loaded.
  */
 export interface CanvasFontOption {
   readonly id: string

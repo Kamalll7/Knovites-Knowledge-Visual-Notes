@@ -76,7 +76,7 @@
 }
 
 .knovites-canvas-richtext code {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.88em;
   background-color: var(--surface-2);
   padding: 0.1em 0.35em;
@@ -87,7 +87,7 @@
 .knovites-canvas-richtext pre {
   box-sizing: border-box;
   max-width: 100%;
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.85em;
   line-height: 1.45;
   white-space: pre;
@@ -109,6 +109,45 @@
   background: transparent;
   padding: 0;
   white-space: inherit;
+}
+
+/* Syntax highlighting (FR-TXT-03): color only, so highlighted and plain code have equal metrics. */
+.knovites-canvas-richtext .hljs-comment,
+.knovites-canvas-richtext .hljs-quote {
+  color: var(--canvas-code-comment);
+}
+
+.knovites-canvas-richtext .hljs-keyword,
+.knovites-canvas-richtext .hljs-literal,
+.knovites-canvas-richtext .hljs-operator {
+  color: var(--canvas-code-keyword);
+}
+
+.knovites-canvas-richtext .hljs-string,
+.knovites-canvas-richtext .hljs-regexp,
+.knovites-canvas-richtext .hljs-char {
+  color: var(--canvas-code-string);
+}
+
+.knovites-canvas-richtext .hljs-number,
+.knovites-canvas-richtext .hljs-symbol,
+.knovites-canvas-richtext .hljs-variable {
+  color: var(--canvas-code-number);
+}
+
+.knovites-canvas-richtext .hljs-title,
+.knovites-canvas-richtext .hljs-attr,
+.knovites-canvas-richtext .hljs-property {
+  color: var(--canvas-code-title);
+}
+
+.knovites-canvas-richtext .hljs-type,
+.knovites-canvas-richtext .hljs-built_in {
+  color: var(--canvas-code-type);
+}
+
+.knovites-canvas-richtext .hljs-meta {
+  color: var(--canvas-code-meta);
 }
 
 .knovites-canvas-richtext hr {

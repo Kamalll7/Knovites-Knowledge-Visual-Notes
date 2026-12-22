@@ -30,16 +30,12 @@ export function renderCachedTipTapDoc(doc: TipTapDoc): ReactNode {
     extensions: STATIC_TIPTAP_EXTENSIONS,
     options: {
       nodeMapping: {
-        codeBlock: ({ node, children }) => {
+        codeBlock: ({ node }) => {
           const raw: unknown = node.attrs['language']
-          return createElement(
-            StaticCodeBlock,
-            {
-              language: typeof raw === 'string' && raw.length > 0 ? raw : null,
-              code: node.textContent,
-            },
-            children,
-          )
+          return createElement(StaticCodeBlock, {
+            language: typeof raw === 'string' && raw.length > 0 ? raw : null,
+            code: node.textContent,
+          })
         },
       },
       markMapping: {
