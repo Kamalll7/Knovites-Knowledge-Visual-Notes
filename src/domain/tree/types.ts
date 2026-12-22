@@ -200,6 +200,13 @@ export interface UpdateNodeMetaInput {
   links?: readonly NodeLink[]
 }
 
+export interface SetNodeFieldInput {
+  nodeId: string
+  field: 'title' | 'type' | 'status' | 'color' | 'order' | 'tags' | 'links'
+  value: unknown
+  now: string
+}
+
 export interface MoveNodeInput {
   nodeId: string
   newParentId: string | null

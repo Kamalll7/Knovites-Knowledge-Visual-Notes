@@ -20,3 +20,4 @@ export {
   type MergedWorkspace,
 } from '@/domain/merge/merge-workspace'
 export { scanRepo, type RepoFiles, type RepoFolder, type RepoScan } from '@/domain/merge/scan-repo'
+export { applyConflictToCanvas, type ConflictChoice } from '@/domain/merge/resolve'

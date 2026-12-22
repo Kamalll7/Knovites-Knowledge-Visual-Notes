@@ -46,7 +46,7 @@ export type MergeConflict = { readonly id: string; readonly nodeId: string } & (
   | {
       readonly kind: 'location'
       readonly mine: { readonly parentId: string | null }
-      readonly theirs: { readonly parentId: string | null; readonly order: string }
+      readonly theirs: { readonly parentId: string | null }
     }
   /** Deleted here, changed on GitHub. It is back until the user confirms the deletion. */
   | { readonly kind: 'deleted-here' }
@@ -409,7 +409,7 @@ export function mergeWorkspace(input: MergeWorkspaceInput): MergeWorkspaceResult
             nodeId: node.id,
             kind: 'location',
             mine: { parentId: mine.parentId },
-            theirs: { parentId: theirs.parentId, order: '' },
+            theirs: { parentId: theirs.parentId },
           })
         }
       } else if (moved(theirs)) place = theirs
@@ -680,11 +680,7 @@ export function mergeWorkspace(input: MergeWorkspaceInput): MergeWorkspaceResult
       mine.meta,
       theirs,
     )
-    const index = conflicts.findIndex((c) => c.id === `${id}:location`)
-    const located = conflicts[index]
-    if (located?.kind === 'location') {
-      conflicts[index] = { ...located, theirs: { ...located.theirs, order: theirs.order } }
-    }
+    const located = conflicts.some((conflict) => conflict.id === `${id}:location`)
     for (const conflict of merged.conflicts) {
       // The position among siblings is part of choosing the parent.
       if (conflict.field === 'order' && located) continue

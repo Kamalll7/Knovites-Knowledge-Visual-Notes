@@ -243,7 +243,7 @@ describe('mergeWorkspace: changes on both sides [T6.9, T6.10, FR-SYNC-05, FR-CNF
         nodeId: HEAP,
         kind: 'location',
         mine: { parentId: WEB },
-        theirs: { parentId: ROP, order: 'c1' },
+        theirs: { parentId: ROP },
       },
     ])
     expect(w.nodes.find((n) => n.id === HEAP)?.path).toBe('web/heap')
