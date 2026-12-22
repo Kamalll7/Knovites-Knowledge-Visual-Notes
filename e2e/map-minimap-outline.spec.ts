@@ -301,11 +301,25 @@ test.describe('Map Minimap (FR-MAP-13) & Accessible Outline View (FR-MAP-14) [T3
     await expect(page.getByRole('heading', { name: 'ROP Gadgets', exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Back to map' }).click()
     await expect(page.getByTestId('map-viewport')).toBeVisible()
+    // The map focuses the node whose page was open (FR-PAGE-03).
+    await expect(page.getByTestId('map-breadcrumb-item')).toHaveText([
+      'Home',
+      'PWN',
+      'Stack',
+      'ROP Gadgets',
+    ])
 
     // 6. Reload persistence check (IndexedDB)
     await page.reload()
     await expect(page.getByTestId('map-viewport')).toBeVisible()
-    await expect(page.locator('[data-testid="map-node"]', { hasText: 'PWN' })).toBeVisible()
+    await expect(page.getByTestId('map-breadcrumb-item')).toHaveText([
+      'Home',
+      'PWN',
+      'Stack',
+      'ROP Gadgets',
+    ])
+    // Zoomed out to fit, this level of detail (T0) draws no labels, so check the shape instead.
+    await expect(page.getByTestId('map-node-focus-halo')).toBeVisible()
     await page.getByTestId('map-view-mode-outline').click()
     const reloadedTree = page.getByRole('tree', { name: /outline/i })
     await reloadedTree.getByRole('treeitem', { name: /Stack/ }).focus()

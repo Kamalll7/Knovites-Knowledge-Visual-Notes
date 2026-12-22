@@ -17,11 +17,14 @@ export type CanvasShortcutAction =
   | { readonly type: 'nudge'; readonly dx: number; readonly dy: number }
   | { readonly type: 'zorder'; readonly direction: 'forward' | 'backward' }
   | { readonly type: 'tool'; readonly tool: CanvasTool }
+  | { readonly type: 'fit' }
   | { readonly type: 'undo' }
   | { readonly type: 'redo' }
 
 export interface CanvasKeyLike {
   readonly key: string
+  /** Physical key, for shortcuts whose `key` depends on the layout (`Shift+1`). */
+  readonly code?: string
   readonly ctrlKey: boolean
   readonly metaKey: boolean
   readonly shiftKey: boolean
@@ -38,6 +41,12 @@ export function isEditableTarget(target: EventTarget | null): boolean {
       'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"]',
     ) !== null
   )
+}
+
+/** `true` when `Enter` on the target already means something (a button, a link, a tab). */
+export function isActivatableTarget(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== 'function') return false
+  return (target as Element).closest('button, a[href], summary, [role="button"]') !== null
 }
 
 /** `true` when the user has a native (DOM) text selection, e.g. selecting text inside a card. */
@@ -103,7 +112,7 @@ export function resolveCanvasShortcut(event: CanvasKeyLike): CanvasShortcutActio
       break
   }
 
-  if (event.shiftKey) return null
+  if (event.shiftKey) return event.code === 'Digit1' ? { type: 'fit' } : null
   switch (key.toLowerCase()) {
     case 'h':
       return { type: 'tool', tool: 'hand' }
@@ -145,6 +154,7 @@ export function useCanvasShortcuts(enabled: boolean, handlers: CanvasShortcutHan
       if (isEditableTarget(event.target)) return
       const action = resolveCanvasShortcut(event)
       if (!action) return
+      if (action.type === 'edit' && isActivatableTarget(event.target)) return
       if (handlersRef.current.onAction(action)) {
         event.preventDefault()
         // Keep React Flow's own arrow-key node movement from double-applying the nudge.

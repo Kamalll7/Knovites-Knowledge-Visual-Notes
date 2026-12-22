@@ -1,7 +1,6 @@
 /**
  * Code block languages offered by the toolbar (`FR-TXT-03`). Stored verbatim in the `codeBlock`
- * `language` attribute (validated by the schema sanitizer). Syntax highlighting with lowlight awaits
- * owner approval of the dependency (`docs/open-questions.md`, 2026-12-02).
+ * `language` attribute (validated by the schema sanitizer). Grammars live in `code-highlight.ts`.
  */
 export const CODE_BLOCK_LANGUAGES = [
   { id: 'plaintext', label: 'Plain text' },

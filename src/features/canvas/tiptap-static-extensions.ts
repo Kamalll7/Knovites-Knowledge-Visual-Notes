@@ -1,3 +1,4 @@
+import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { FontFamily } from '@tiptap/extension-font-family'
 import { Highlight } from '@tiptap/extension-highlight'
 import { Link } from '@tiptap/extension-link'
@@ -8,6 +9,7 @@ import { Underline } from '@tiptap/extension-underline'
 import { StarterKit } from '@tiptap/starter-kit'
 import { isAllowedHref, isTextColorToken } from '@/domain/schema'
 import { normalizeCanvasFontFamily, normalizeCanvasFontSize } from '@/features/canvas/canvas-fonts'
+import { canvasLowlight } from '@/features/canvas/code-highlight'
 import { resolveHighlightToken, resolveTextColorCss } from '@/features/canvas/canvas-tokens'
 
 const SemanticColor = Color.extend({
@@ -112,10 +114,12 @@ export function createStaticTipTapExtensions() {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
+      codeBlock: false,
       link: false,
       underline: false,
       trailingNode: false,
     }),
+    CodeBlockLowlight.configure({ lowlight: canvasLowlight }),
     Underline,
     Link.configure({
       openOnClick: false,

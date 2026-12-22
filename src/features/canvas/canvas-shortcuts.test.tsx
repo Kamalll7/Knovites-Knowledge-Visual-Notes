@@ -43,6 +43,16 @@ describe('resolveCanvasShortcut [T4.3, FR-CVS-02, FR-CVS-03]', () => {
     expect(resolveCanvasShortcut(key('i'))).toEqual({ type: 'tool', tool: 'image' })
   })
 
+  it('maps Shift+1 to fit by physical key, whatever the layout types [FR-CVS-01]', () => {
+    const shiftDigit = { ...key('!', { shift: true }), code: 'Digit1' }
+    expect(resolveCanvasShortcut(shiftDigit)).toEqual({ type: 'fit' })
+    expect(resolveCanvasShortcut({ ...shiftDigit, key: '1' })).toEqual({ type: 'fit' })
+    expect(resolveCanvasShortcut({ ...key('1'), code: 'Digit1' })).toBeNull()
+    expect(
+      resolveCanvasShortcut({ ...key('!', { shift: true, ctrl: true }), code: 'Digit1' }),
+    ).toBeNull()
+  })
+
   it('maps Mod+B/I/U and Mod+Shift+S to whole-box formatting [T4.5, FR-TXT-05]', () => {
     expect(resolveCanvasShortcut(key('b', { ctrl: true }))).toEqual({
       type: 'format',
@@ -169,5 +179,31 @@ describe('useCanvasShortcuts clipboard [T4.3, FR-CVS-03]', () => {
     expect(onPasteElements).not.toHaveBeenCalled()
     expect(plain.event.defaultPrevented).toBe(false)
     input.remove()
+  })
+})
+
+describe('Enter on focused controls [FR-CVS-04]', () => {
+  it('leaves Enter to buttons and links, and still edits from the canvas', () => {
+    const onAction = vi.fn(() => true)
+    renderHook(() =>
+      useCanvasShortcuts(true, { onAction, onCopy: () => null, onPasteElements: () => {} }),
+    )
+    const button = document.createElement('button')
+    const link = document.createElement('a')
+    link.href = '#/'
+    const node = document.createElement('div')
+    document.body.append(button, link, node)
+    const press = (el: Element, k: string) =>
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+    press(button, 'Enter')
+    press(link, 'Enter')
+    expect(onAction).not.toHaveBeenCalled()
+    press(node, 'Enter')
+    expect(onAction).toHaveBeenCalledWith({ type: 'edit' })
+    press(button, 'Delete')
+    expect(onAction).toHaveBeenCalledWith({ type: 'delete' })
+    button.remove()
+    link.remove()
+    node.remove()
   })
 })

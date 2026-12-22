@@ -142,7 +142,7 @@ Jika sebuah asumsi PRD ternyata salah, agent **berhenti dan melapor ke pemilik**
 - **T4.6** Gaya kotak dan perilaku warna Auto dengan tema (FR-CVS-05).
 - **T4.7** Undo dan redo kanvas (FR-CVS-06) — *[bergantung pada Task sisi data home root agar elemen kanvas halaman `'__root__'` ikut terkelola tanpa soft-delete node]*.
 - **T4.8** Pipeline gambar: paste, drop, picker, aset di IndexedDB, render dan placeholder (FR-IMG) — *[bergantung pada Task sisi data home root untuk penyimpanan aset `nodeId = '__root__'` ke `assets/` akar repo]*.
-- **T4.9** Performa kanvas 300 elemen, e2e E3 dan E4 (FR-CVS-08). **Checkpoint pemilik.**
+- **T4.9** Performa kanvas 300 elemen, e2e E3 dan E4 (FR-CVS-08). **Checkpoint pemilik.** *Status 2026-12-22: T4.1–T4.9 selesai, menunggu persetujuan pemilik. Rincian di [`docs/open-questions.md`](open-questions.md), angka performa di [`docs/perf.md`](perf.md) §8.*
 - **Syarat M4 (hasil Spike S2 — [`docs/spikes/s2-tiptap-reactflow.md`](spikes/s2-tiptap-reactflow.md), S2 ditutup 2026-11-21 dengan status `LOLOS BERSYARAT`):**
   - **[Fakta terukur]** Culling (`onlyRenderVisibleElements`) wajib (`FR-CVS-08`): pada dataset 300 node kaya + 50 gambar di S2 awal, tanpa culling jatuh ke `14.0–21.0 fps` (`DOM 300`); dengan culling + isolasi render mencapai `51.8–60.2 fps` (`DOM 9–74`).
   - **[Fakta terukur]** Editor aktif ter-unmount oleh culling saat node keluar viewport (seleksi & riwayat undo hilang); mitigasi `<ViewportPortal>` memulihkannya (`remainedMountedOffscreen: true`, `activeEditorMinDuringRun: 1`, `FR-CVS-04`, `FR-CVS-08`).

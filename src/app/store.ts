@@ -53,8 +53,9 @@ export const UNDO_DELETE_TIMEOUT_MS = 10_000
 export const HOME_PAGE_TITLE = 'Home' as const
 export const HOME_PAGE_ROUTE = `/n/${VIRTUAL_ROOT_ID}` as const
 
+/** IDs of corrupt nodes contain their folder path, so slashes must be encoded. */
 export function getPageRouteForNode(nodeId: string): string {
-  return isVirtualRootId(nodeId) ? HOME_PAGE_ROUTE : `/n/${nodeId}`
+  return isVirtualRootId(nodeId) ? HOME_PAGE_ROUTE : `/n/${encodeURIComponent(nodeId)}`
 }
 
 export function canMutateTreeNode(nodeId: string): boolean {

@@ -68,6 +68,48 @@ describe('ActiveTextEditor single live instance [T4.4, FR-CVS-04, FR-TXT-08]', (
   })
 })
 
+describe('caret safety while typing [FR-TXT-01, FR-CVS-07]', () => {
+  function caretToEndNatively(surface: HTMLElement) {
+    const text = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT).nextNode()!
+    document.getSelection()!.collapse(text, text.textContent!.length)
+  }
+
+  it('Enter right after a native caret move acts at the new caret, not on the old selection', () => {
+    const { getEditor } = setup(createPlainTextDoc('keep me'))
+    const surface = screen.getByTestId('canvas-editor-e_aaaaaaa1')
+    act(() => {
+      getEditor()!.commands.selectAll()
+    })
+    act(() => {
+      getEditor()!.commands.setTextSelection({ from: 1, to: 8 })
+    })
+    caretToEndNatively(surface) // the browser moved the caret; `selectionchange` is still pending
+    act(() => {
+      fireEvent.keyDown(surface, { key: 'Enter', keyCode: 13 })
+    })
+    expect(getEditor()!.getText()).toContain('keep me')
+    expect(getEditor()!.state.doc.childCount).toBe(2)
+  })
+
+  it('re-rendering during a session does not push the editor options again', () => {
+    const props = {
+      elementId: 'e_aaaaaaa1',
+      onExit: () => {},
+      onEditorChange: vi.fn<(editor: Editor | null) => void>(),
+    }
+    const view = render(
+      <ActiveTextEditor {...props} initialDoc={createPlainTextDoc('a')} onChange={() => {}} />,
+    )
+    const editor = props.onEditorChange.mock.calls[0]![0]!
+    const setOptions = vi.spyOn(editor, 'setOptions')
+    view.rerender(
+      <ActiveTextEditor {...props} initialDoc={createPlainTextDoc('ab')} onChange={() => {}} />,
+    )
+    expect(setOptions).not.toHaveBeenCalled()
+    expect(props.onEditorChange).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('ActiveTextEditor link sanitization and Markdown input rules [T4.5, FR-TXT-02, FR-TXT-06]', () => {
   function typeText(editor: Editor, text: string) {
     // Drive ProseMirror's text input path so input rules fire, as real typing does.

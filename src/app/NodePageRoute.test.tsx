@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { NodePageRoute } from '@/app/NodePageRoute'
 import { ThemeProvider } from '@/app/ThemeProvider'
 import { ToastHost } from '@/app/ToastHost'
@@ -11,6 +11,7 @@ import {
   type WorkspaceStoreApi,
 } from '@/app/store'
 import { WorkspaceStoreContext } from '@/app/workspace-context'
+import type { CanvasJson } from '@/domain/schema'
 import { VIRTUAL_ROOT_ID } from '@/domain/tree'
 import { createKnovitesDatabase, getCanvasRecord, saveInvalidRootCanvas } from '@/storage'
 
@@ -42,6 +43,11 @@ async function createSeededTestEnv(dbName: string) {
   await store.getState().hydrate()
   return { db, store }
 }
+
+// Load the lazy canvas chunk once up front so `waitFor` measures rendering, not a cold import.
+beforeAll(async () => {
+  await import('@/features/canvas/CanvasWorkspace')
+}, 30_000)
 
 describe('T4.1 NodePageShell & NodePageRoute [T4.1, FR-PAGE]', () => {
   it('loads Home ("__root__") lazily without writing root canvas.json to IndexedDB', async () => {
@@ -181,5 +187,248 @@ describe('T4.1 NodePageShell & NodePageRoute [T4.1, FR-PAGE]', () => {
 
     store.getState().dispose()
     db.close()
+  })
+})
+
+describe('node page metadata, children, and info [FR-PAGE-01, FR-PAGE-03, FR-PAGE-04, FR-NODE-01, FR-NODE-06]', () => {
+  async function seeded(dbName: string) {
+    let now = '2026-11-27T10:00:00Z'
+    const indexedDB = new IDBFactory()
+    const db = createKnovitesDatabase(dbName, { indexedDB, IDBKeyRange })
+    const store = createWorkspaceStore({
+      storage: createDexieWorkspaceAdapter(db),
+      now: () => now,
+    })
+    await store.getState().hydrate()
+    const parent = await store.getState().createNode({ title: 'PWN', parentId: null })
+    if (!parent.ok) throw new Error(parent.message)
+    const node = await store.getState().createNode({
+      title: 'Heap',
+      parentId: parent.nodeId,
+      type: 'technique',
+      tags: ['heap'],
+    })
+    if (!node.ok) throw new Error(node.message)
+    const setNow = (next: string) => {
+      now = next
+    }
+    const dispose = () => {
+      store.getState().dispose()
+      db.close()
+    }
+    return { store, id: node.nodeId, parentId: parent.nodeId, setNow, dispose }
+  }
+  const openPanel = (tab: string) => {
+    const toggle = screen.getByTestId('node-page-panel-toggle')
+    if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+  }
+
+  it('renames in place: title and updatedAt change, slug and folder do not', async () => {
+    const { store, id, setNow, dispose } = await seeded('m4-rename')
+    renderNodeRoute(store, `/n/${id}`)
+    setNow('2026-12-22T08:00:00Z')
+
+    fireEvent.click(screen.getByTestId('node-page-title'))
+    const input = screen.getByTestId('node-page-title-input')
+    fireEvent.change(input, { target: { value: '   ' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Title is required.')
+
+    fireEvent.change(input, { target: { value: '  Heap exploitation ' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(await screen.findByRole('heading', { name: 'Heap exploitation' })).toBeInTheDocument()
+    const node = store.getState().tree.nodes[id]!
+    expect(node.meta.title).toBe('Heap exploitation')
+    expect(node.meta.updatedAt).toBe('2026-12-22T08:00:00Z')
+    expect(node.meta.createdAt).toBe('2026-11-27T10:00:00Z')
+    expect(node.path).toBe('pwn/heap')
+    // Keyboard users stay where they were.
+    expect(screen.getByTestId('node-page-title')).toHaveFocus()
+
+    fireEvent.click(screen.getByTestId('node-page-title'))
+    const again = screen.getByTestId('node-page-title-input')
+    fireEvent.change(again, { target: { value: 'discarded' } })
+    fireEvent.keyDown(again, { key: 'Escape' })
+    expect(screen.getByRole('heading', { name: 'Heap exploitation' })).toBeInTheDocument()
+    expect(store.getState().tree.nodes[id]!.meta.title).toBe('Heap exploitation')
+    dispose()
+  })
+
+  it('edits type, status, and tags, and rejects invalid tags', async () => {
+    const { store, id, dispose } = await seeded('m4-meta')
+    renderNodeRoute(store, `/n/${id}`)
+    const meta = () => store.getState().tree.nodes[id]!.meta
+
+    fireEvent.change(screen.getByTestId('node-page-type'), { target: { value: 'challenge' } })
+    await waitFor(() => expect(meta().type).toBe('challenge'))
+    fireEvent.change(screen.getByTestId('node-page-status'), { target: { value: 'mastered' } })
+    await waitFor(() => expect(meta().status).toBe('mastered'))
+
+    fireEvent.click(screen.getByTestId('node-page-tag-add'))
+    const input = screen.getByTestId('node-page-tag-input')
+    fireEvent.change(input, { target: { value: 'two words' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Use a-z')
+    expect(meta().tags).toEqual(['heap'])
+    fireEvent.change(input, { target: { value: ' #Tcache ' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(await screen.findByText('#tcache')).toBeInTheDocument()
+    expect(meta().tags).toEqual(['heap', 'tcache'])
+    await waitFor(() => expect(input).toHaveValue(''))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag heap' }))
+    await waitFor(() => expect(meta().tags).toEqual(['tcache']))
+    dispose()
+  })
+
+  it('lists children in sibling order, adds one, and opens it', async () => {
+    const { store, id, dispose } = await seeded('m4-children')
+    renderNodeRoute(store, `/n/${id}`)
+    openPanel('Children')
+    expect(screen.getByText('No child nodes yet.')).toBeInTheDocument()
+
+    for (const title of ['tcache', 'fastbin']) {
+      fireEvent.change(screen.getByTestId('node-page-add-child-title'), {
+        target: { value: title },
+      })
+      fireEvent.submit(screen.getByTestId('node-page-add-child'))
+      expect(await screen.findByRole('link', { name: new RegExp(title) })).toBeInTheDocument()
+    }
+    const links = within(screen.getByTestId('node-page-children')).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['tcacheConcept', 'fastbinConcept'])
+
+    fireEvent.click(links[1]!)
+    expect(await screen.findByRole('heading', { name: 'fastbin' })).toBeInTheDocument()
+    expect(screen.getByTestId('node-page-breadcrumb')).toHaveTextContent('Heap')
+    dispose()
+  })
+
+  it('Info shows created and updated times, the folder, and copies the ID', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const { store, id, dispose } = await seeded('m4-info')
+    renderNodeRoute(store, `/n/${id}`)
+    openPanel('Info')
+    expect(screen.getByTestId('node-page-created').querySelector('time')).toHaveAttribute(
+      'datetime',
+      '2026-11-27T10:00:00Z',
+    )
+    expect(screen.getByTestId('node-page-updated').querySelector('time')).not.toBeNull()
+    expect(screen.getByTestId('node-page-path')).toHaveTextContent('pwn/heap')
+    fireEvent.click(screen.getByTestId('node-page-copy-id'))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith(id)
+    vi.unstubAllGlobals()
+    dispose()
+  })
+
+  it('Home offers Add child for top-level nodes but no rename, type, status, or tags', async () => {
+    const { store, dispose } = await seeded('m4-home')
+    renderNodeRoute(store, '/n/__root__')
+    expect(screen.queryByTestId('node-page-title')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('node-page-type')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('node-page-tag-add')).not.toBeInTheDocument()
+    openPanel('Children')
+    fireEvent.change(screen.getByTestId('node-page-add-child-title'), { target: { value: 'WEB' } })
+    fireEvent.submit(screen.getByTestId('node-page-add-child'))
+    expect(await screen.findByRole('link', { name: /WEB/ })).toBeInTheDocument()
+    expect(store.getState().tree.rootIds).toHaveLength(2)
+    dispose()
+  })
+
+  it('a read-only tab shows the same data without any edit control', async () => {
+    const { store, id, dispose } = await seeded('m4-readonly')
+    store.getState().setReadOnlyTab(true)
+    renderNodeRoute(store, `/n/${id}`)
+    expect(screen.getByRole('heading', { name: 'Heap' })).toBeInTheDocument()
+    expect(screen.getByText('Technique')).toBeInTheDocument()
+    expect(screen.getByText('#heap')).toBeInTheDocument()
+    for (const testId of ['node-page-title', 'node-page-type', 'node-page-tag-add']) {
+      expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole('button', { name: 'Remove tag heap' })).not.toBeInTheDocument()
+    openPanel('Children')
+    expect(screen.queryByTestId('node-page-add-child')).not.toBeInTheDocument()
+    dispose()
+  })
+
+  it('coming back to a node before the next one loaded shows the latest saved canvas', async () => {
+    const { store, id, parentId, dispose } = await seeded('m4-stale-canvas')
+    const text = (value: string): CanvasJson => ({
+      schema: 2,
+      elements: {
+        e_aaaaaaa1: {
+          type: 'text',
+          x: 0,
+          y: 0,
+          w: 320,
+          z: 'a0',
+          style: { bg: 'auto', border: 'auto' },
+          content: {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
+          },
+          updatedAt: '2026-12-22T08:00:00Z',
+        },
+      },
+    })
+    await store.getState().savePageCanvas(id, text('old'))
+    const load = store.getState().loadPageCanvas
+    const view = (nodeId: string) => (
+      <WorkspaceStoreContext.Provider value={store}>
+        <ThemeProvider defaultTheme="dark">
+          <ToastHost>
+            <MemoryRouter>
+              <NodePageRoute forcedNodeId={nodeId} />
+            </MemoryRouter>
+          </ToastHost>
+        </ThemeProvider>
+      </WorkspaceStoreContext.Provider>
+    )
+    // The parent's canvas never finishes loading.
+    store.setState({
+      loadPageCanvas: (nodeId) => (nodeId === parentId ? new Promise(() => {}) : load(nodeId)),
+    })
+    const { rerender } = render(view(id))
+    expect(await screen.findByTestId('canvas-text-node-e_aaaaaaa1')).toHaveTextContent('old')
+    await store.getState().savePageCanvas(id, text('new'))
+    rerender(view(parentId))
+    rerender(view(id))
+    expect(await screen.findByTestId('canvas-text-node-e_aaaaaaa1')).toHaveTextContent('new')
+    dispose()
+  })
+
+  it('a corrupt node inside a folder opens from the Children list with its banner', async () => {
+    const { store, parentId, dispose } = await seeded('m4-corrupt-child')
+    const state = store.getState()
+    const heap = state.tree.nodes[state.tree.nodes[parentId]!.childrenIds[0]!]!
+    const corruptId = '__corrupt__:pwn/broken'
+    store.setState({
+      tree: {
+        ...state.tree,
+        nodes: {
+          ...state.tree.nodes,
+          [parentId]: {
+            ...state.tree.nodes[parentId]!,
+            childrenIds: [...state.tree.nodes[parentId]!.childrenIds, corruptId],
+          },
+          [corruptId]: {
+            ...heap,
+            id: corruptId,
+            path: 'pwn/broken',
+            slug: 'broken',
+            corrupt: true,
+            meta: { ...heap.meta, title: 'broken' },
+          },
+        },
+      },
+    })
+    renderNodeRoute(store, `/n/${parentId}`)
+    openPanel('Children')
+    fireEvent.click(await screen.findByRole('link', { name: /broken/ }))
+    expect(await screen.findByRole('heading', { name: 'broken' })).toBeInTheDocument()
+    expect(screen.queryByTestId('node-page-title')).not.toBeInTheDocument()
+    dispose()
   })
 })

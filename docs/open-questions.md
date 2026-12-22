@@ -54,6 +54,14 @@ Keputusan resmi pemilik yang dikunci pada 2026-11-27 (melengkapi dan menggabungk
    - **Modifier `Shift` pada resize gambar (`FR-CVS-03`):** default mengunci rasio aspek, menahan `Shift` membuka kunci rasio.
    - **Indikator font di toolbar:** tampilkan ukuran dasar + pengali (mis. `16px ×1.5`) hanya saat `textScale !== 1`.
 
+## Keputusan pemilik (2026-12-22)
+
+1. **Dependency kanvas:** 5 paket font dan 2 paket lowlight disetujui (ADR 0005 dan 0006). Dua font tambahan: Space Grotesk dan Source Serif 4.
+2. **Paritas statis dan edit (FR-TXT-08):** toleransi ±1 unit warna pada anti-aliasing diterima.
+3. **Klien GitHub M6:** klien `fetch` tipis, bukan Octokit; file teks dikirim inline lewat `createTree` (ADR 0004, mengubah keputusan [LOCKED] di PRD §3).
+4. **Urutan kerja:** tutup M4, lalu M5 (P0 saja), M6, M7, M8. Item P1 (mention `[[`, import zip, riwayat) dikerjakan setelah v0.1.
+5. **Masih dibutuhkan dari pemilik:** repo privat yang benar-benar kosong beserta token sebelum M6; lisensi dan hosting sebelum M8.
+
 ## Catatan temuan agent
 
 Format entri:
@@ -66,6 +74,26 @@ Format entri:
 - Keputusan sementara (opsi paling sederhana):
 - Perlu keputusan pemilik: ya/tidak
 ```
+
+### 2026-12-22 — Penutupan M4: alat kanvas, halaman node, dan bug yang diperbaiki
+- Task: penutupan M4 / FR-CVS-01, FR-CVS-02, FR-TXT-01, FR-TXT-03, FR-PAGE-01, FR-PAGE-03, FR-PAGE-04, FR-PAGE-06
+- Ambiguitas dan keputusan sementara (opsi paling sederhana):
+  1. **Pintasan fit** tidak disebut tombolnya di FR-CVS-01: dipakai `Shift+1`, dibaca dari tombol fisik agar tidak tergantung layout keyboard.
+  2. **"Add text"** membuat kotak kosong di tengah tampilan dan langsung masuk mode edit, sesuai FR-CVS-02. Ini menggantikan butir 6 entri T4.4.
+  3. **Drag dengan alat Text** menentukan posisi dan lebar kotak; tinggi mengikuti isi. Drag di bawah 24 px dianggap klik.
+  4. **Latar titik-titik** disimpan per perangkat di `localStorage` (`knovites.canvas.grid`), seperti tema.
+  5. **"Updated" di tab Info** adalah waktu terbaru dari `node.json` dan elemen kanvas, karena mengedit kanvas tidak mengubah `node.json`.
+  6. **Home** hanya mendapat "Add child"; judul, tipe, status, dan tag tidak bisa diubah.
+  7. **Kembali ke peta** membawa ID node lewat state router, jadi URL peta tetap bersih.
+- Temuan API: di `@xyflow/react@13`, `padding` berupa angka pada `fitView` dibaca sebagai **piksel**. Nilai lama `0.2` berarti tanpa jarak sama sekali; kini dipakai jarak eksplisit per sisi.
+- Bug yang ditemukan dan diperbaiki:
+  1. Teks hilang setelah memilih warna, karena fokus pindah ke tombol toolbar.
+  2. `End` lalu `Enter` yang cepat bisa menghapus baris yang terseleksi.
+  3. Kembali ke sebuah node sebelum node berikutnya selesai dimuat menampilkan isi lama, dan menyimpannya akan menimpa isi baru.
+  4. Node korup di dalam folder tidak bisa dibuka, karena ID-nya memuat garis miring.
+  5. `Enter` pada tombol toolbar membuka mode edit alih-alih menekan tombolnya.
+- Belum ada, sesuai pembagian milestone: isi tab Links dan tombol cari (M5), pengambilan dari GitHub dan banner node yang dihapus dari remote (M6).
+- Perlu keputusan pemilik: tidak.
 
 ### 2026-12-02 — Pipeline gambar: penempatan, kompresi, dan penyimpanan blob (`T4.8`)
 - Task: T4.8 / FR-IMG-01, FR-IMG-02, FR-IMG-03, FR-IMG-04, FR-IMG-05
@@ -107,7 +135,7 @@ Format entri:
   3. Tes paritas e2e menuntut **0 piksel dengan selisih > 1 unit** (dan `maxDelta ≤ 1`), ring fokus + caret dinonaktifkan eksplisit, tinggi dan editor tetap ter-mount; jumlah piksel ±1 dicatat sebagai anotasi tes (saat ini 22). Mutasi CSS satu-mode (padding/line-height editor) terbukti tertangkap.
   4. Ligatur dimatikan di kedua mode (akurasi caret ProseMirror).
   5. Kotak terseleksi (tanpa mode edit): `Ctrl/Cmd+B/I/U`, `Ctrl/Cmd+Shift+S`, dan tombol B/I/U/S di toolbar seleksi menerapkan mark ke **seluruh** teks kotak (di luar blok kode/kode inline); bila semua kotak terseleksi sudah memiliki mark itu, mark dihapus.
-- Perlu keputusan pemilik: **ya** untuk butir 3 (terima toleransi ±1 unit pada anti-aliasing, atau minta investigasi lanjutan), dan dependency lowlight (entri T4.4).
+- Perlu keputusan pemilik: tidak lagi. Butir 1 dan 3 **diputuskan 2026-12-22**; highlight sudah aktif (ADR 0006).
 
 ### 2026-12-02 — Mode edit teks: dependency font/lowlight tertunda & detail implementasi (`T4.4`)
 - Task: T4.4 / FR-CVS-04, FR-TXT-01, FR-TXT-04, FR-TXT-06, FR-TXT-08
@@ -125,7 +153,7 @@ Format entri:
   4. Setelah `focus('end')`, `editor.view.focus()` dipanggil sinkron (API ProseMirror).
   5. Handle resize disembunyikan selama mode edit; gagang atas tetap aktif (drag sambil edit). Resize dilakukan setelah keluar edit (`Esc`).
   6. FR-TXT-05 dan pemilih bahasa blok kode dikerjakan bersama T4.5 (input rules/blok kode); `Enter` pada satu kotak teks terseleksi = masuk mode edit (setara klik ganda, untuk keyboard). Tombol "Add text" tetap hanya memilih kotak baru (teks bawaan), sedangkan tool T / klik ganda di kanvas kosong langsung masuk edit.
-- Perlu keputusan pemilik: **ya** untuk butir 1 (setujui 5 paket font + 2 paket lowlight, atau tetap tanpa font self-hosted) dan butir 2 (dua font tambahan).
+- Perlu keputusan pemilik: tidak lagi. Butir 1 dan 2 **diputuskan 2026-12-22** (ADR 0005 dan 0006).
 
 ### 2026-12-02 — Detail implementasi manipulasi kanvas (`T4.3`)
 - Task: T4.3 / FR-CVS-02, FR-CVS-03, FR-CVS-05
@@ -364,7 +392,7 @@ Format entri:
   1. Pakai klien `fetch` tipis buatan sendiri di `src/sync/` (rekomendasi ADR `0004`, hemat `44.26 KB` gzip) dan kirim file teks UTF-8 via inline `content` di `createTree` (sedangkan biner/PNG lewat `createBlob` base64).
   2. Pakai `octokit` penuh di `src/sync/` dengan `throttle: { enabled: false }` & `retry: { enabled: false }`.
 - Keputusan sementara (opsi paling sederhana): `[Rekomendasi]` memakai klien `fetch` tipis di M6; untuk S1 `octokit@5.0.5` hanya dipasang di `devDependencies` dan `src/` tidak diubah.
-- Perlu keputusan pemilik: ya (konfirmasi apakah M6 memakai klien `fetch` tipis sesuai ADR `0004`, dan apakah teks `node.json`/`canvas.json` boleh dikirim inline lewat `createTree`).
+- Perlu keputusan pemilik: tidak lagi. **Diputuskan 2026-12-22**: klien `fetch` tipis dan teks inline lewat `createTree`.
 
 ### Perbedaan PRD dan dokumentasi resmi
 

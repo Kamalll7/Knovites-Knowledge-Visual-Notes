@@ -18,6 +18,7 @@ import { sortedElementIdsByZ } from '@/features/canvas/canvas-operations'
 const capturedFlowProps: Array<Record<string, unknown>> = []
 const viewportState = { zoom: 1 }
 const setCenterMock = vi.fn()
+const fitViewMock = vi.fn()
 
 vi.mock('@xyflow/react', () => {
   return {
@@ -43,7 +44,10 @@ vi.mock('@xyflow/react', () => {
     },
     Background: () => <div data-testid="rf-background" />,
     BackgroundVariant: { Dots: 'dots', Lines: 'lines', Cross: 'cross' },
-    Controls: () => <div data-testid="rf-controls" />,
+    Controls: ({ children }: { children?: ReactNode }) => (
+      <div data-testid="rf-controls">{children}</div>
+    ),
+    ControlButton: (props: React.ComponentProps<'button'>) => <button type="button" {...props} />,
     SelectionMode: { Partial: 'partial', Full: 'full' },
     ResizeControlVariant: { Handle: 'handle', Line: 'line' },
     NodeResizeControl: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -53,7 +57,9 @@ vi.mock('@xyflow/react', () => {
       getViewport: () => ({ x: 0, y: 0, zoom: viewportState.zoom }),
       getInternalNode: () => ({ measured: { width: 320, height: 100 } }),
       setCenter: setCenterMock,
+      fitView: fitViewMock,
     }),
+    useReactFlowStoreApi: () => ({ optionsStore: { setState: vi.fn() } }),
     ViewportPortal: ({ children }: { children: ReactNode }) => (
       <div data-testid="mock-viewport-portal">{children}</div>
     ),
@@ -151,6 +157,29 @@ describe('CanvasWorkspace React Flow culling & autosave integration [T4.2, FR-CV
     })
     expect(onSaveDoc).toHaveBeenCalledTimes(1)
     expect(Object.keys(onSaveDoc.mock.calls[0]![0].elements)).toHaveLength(1)
+  })
+
+  it('"Add text" cascades instead of stacking boxes exactly on top of each other [FR-CVS-02]', () => {
+    renderWorkspace(createEmptyCanvas())
+    fireEvent.click(screen.getByTestId('canvas-empty-add-text'))
+    fireEvent.click(screen.getByTestId('canvas-add-text'))
+    fireEvent.click(screen.getByTestId('canvas-add-text'))
+    const nodes = lastFlowProps()['nodes'] as Array<{ position: { x: number; y: number } }>
+    expect(nodes).toHaveLength(3)
+    expect(new Set(nodes.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(3)
+  })
+
+  it('Shift+1 fits the content, and does nothing on an empty canvas [FR-CVS-01]', () => {
+    fitViewMock.mockReset()
+    const press = () =>
+      fireEvent.keyDown(document.body, { key: '!', code: 'Digit1', shiftKey: true })
+    const empty = renderWorkspace(createEmptyCanvas())
+    press()
+    expect(fitViewMock).not.toHaveBeenCalled()
+    empty.unmount()
+    renderWorkspace(twoNoteDoc())
+    press()
+    expect(fitViewMock).toHaveBeenCalledTimes(1)
   })
 
   it('does not write root Home canvas on read-only open/unmount without edits', () => {

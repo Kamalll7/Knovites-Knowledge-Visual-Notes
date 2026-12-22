@@ -51,6 +51,18 @@ function keepEditorFocus(event: React.MouseEvent) {
   event.preventDefault()
 }
 
+/**
+ * Popovers hand focus back to the editor, not to their trigger (Radix' default): otherwise the
+ * caret silently leaves the note and whatever is typed next is lost. Focus that already moved to
+ * another control (e.g. the font picker) stays there.
+ */
+function returnFocusToEditor(event: Event, editor: Editor) {
+  event.preventDefault()
+  const active = document.activeElement
+  if (editor.isDestroyed || (active !== null && active !== document.body)) return
+  editor.view.focus()
+}
+
 function ToolButton({
   label,
   active = false,
@@ -416,6 +428,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
           align="center"
           className="w-auto p-2"
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => returnFocusToEditor(e, editor)}
         >
           <div role="group" aria-label={en.canvas.format.textColor} className="flex gap-1">
             <PopoverClose asChild>
@@ -472,6 +485,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
           align="center"
           className="w-auto p-2"
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => returnFocusToEditor(e, editor)}
         >
           <div role="group" aria-label={en.canvas.format.highlight} className="flex gap-1">
             <PopoverClose asChild>
@@ -602,7 +616,11 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
             <LinkIcon />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="center" className="w-auto p-3">
+        <PopoverContent
+          align="center"
+          className="w-auto p-3"
+          onCloseAutoFocus={(e) => returnFocusToEditor(e, editor)}
+        >
           <LinkEditor
             key={state.linkHref}
             editor={editor}

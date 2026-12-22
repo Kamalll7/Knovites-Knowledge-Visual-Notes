@@ -116,6 +116,15 @@ describe('canvas semantic tokens & WCAG AA contrast [T4.2, FR-CVS-05]', () => {
         }
       }
 
+      // Syntax colors (FR-TXT-03) on the code block background.
+      expect(block).toContain(`--surface-2: ${p.codeBg};`)
+      for (const [token, hex] of Object.entries(p.code)) {
+        expect(block, `${theme} --canvas-code-${token}`).toContain(
+          `--canvas-code-${token}: ${hex};`,
+        )
+        expect(contrastRatio(hex, p.codeBg), `${theme} code:${token}`).toBeGreaterThanOrEqual(4.5)
+      }
+
       // Check WCAG AA (>= 4.5:1) for all 4 highlight fg/bg pairs
       for (const hlToken of HIGHLIGHT_COLOR_TOKENS) {
         const pair = p.highlight[hlToken]

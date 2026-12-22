@@ -1,24 +1,29 @@
 import '@xyflow/react/dist/style.css'
+import '@/features/canvas/canvas-font-faces'
 import '@/features/canvas/canvas.css'
 import {
   Background,
   BackgroundVariant,
+  ControlButton,
   Controls,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
   useReactFlow,
+  useReactFlowStoreApi,
   ViewportPortal,
   type Edge,
+  type FitViewOptions,
   type NodeChangeset,
   type NodeMouseHandler,
   type OnNodeDrag,
   type ResizeParams,
   type XYPosition,
 } from '@xyflow/react'
-import { Hand, ImagePlus, MousePointer2, Plus, Type } from 'lucide-react'
+import { Grip, Hand, ImagePlus, MousePointer2, Plus, Type } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCanvasGridPreference } from '@/app/canvas-preferences'
 import { useTheme } from '@/app/theme-context'
 import type { CanvasJson, CanvasTextElement, TipTapDoc } from '@/domain/schema'
 import type { ImageRejectReason } from '@/domain/image/image-input'
@@ -40,6 +45,7 @@ import {
   type CanvasInteractionApi,
 } from '@/features/canvas/canvas-interaction-context'
 import {
+  DEFAULT_TEXT_BOX_WIDTH,
   addTextElementToCanvas,
   canvasDocToFlowNodes,
   decorateFlowNodes,
@@ -66,6 +72,7 @@ import {
   toggleTextElementsMark,
   updateTextElementStyle,
   type CanvasClipboardPayload,
+  TEXT_RESIZE_POLICY,
   type TextResizeMode,
   type TextStylePatch,
 } from '@/features/canvas/canvas-operations'
@@ -122,8 +129,12 @@ const CANVAS_NODE_TYPES = {
   canvasImage: CanvasImageNode,
 }
 
-const FIT_VIEW_OPTIONS = {
-  padding: 0.2,
+/**
+ * Room for the toolbar (top) and the zoom controls (left). React Flow 13 reads plain numbers as
+ * pixels, so `0.2` would mean no padding at all.
+ */
+const FIT_VIEW_OPTIONS: FitViewOptions = {
+  padding: { top: '64px', right: '32px', bottom: '32px', left: '60px' },
   maxZoom: 1,
 }
 
@@ -147,6 +158,11 @@ function prefersReducedMotion(): boolean {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
 }
+
+/** A Text-tool drag narrower than this (screen px) counts as a click: default width. */
+const TEXT_DRAG_MIN_PX = 24
+/** Cascade step when "Add text" would land exactly on an existing box. */
+const ADD_TEXT_CASCADE = 24
 
 /** Middle mouse button pans in Select mode; left drag on empty space draws a selection box. */
 const PAN_BUTTONS_SELECT = [1]
@@ -188,7 +204,9 @@ function CanvasWorkspaceInner({
   onNotify,
 }: CanvasWorkspaceProps) {
   const { resolvedTheme } = useTheme()
+  const { gridVisible, toggleGrid } = useCanvasGridPreference()
   const reactFlow = useReactFlow()
+  const { optionsStore } = useReactFlowStoreApi()
   const { doc, updateDoc } = useCanvasAutosave({
     nodeId,
     initialDoc,
@@ -210,6 +228,7 @@ function CanvasWorkspaceInner({
   const imageInputRef = useRef<HTMLInputElement | null>(null)
   const dropTargetRef = useRef<HTMLDivElement | null>(null)
   const lastPointerRef = useRef<XYPosition | null>(null)
+  const pressPointRef = useRef<XYPosition | null>(null)
   const mountedRef = useRef(true)
   const onNotifyRef = useRef(onNotify)
   const canImport = !readOnly && assets !== undefined
@@ -433,6 +452,9 @@ function CanvasWorkspaceInner({
       setSelectedIds(new Set([id]))
       setTool('select')
       setEditingId(id)
+      // React Flow keeps a group rectangle above the nodes after a box selection; over an edited box
+      // it would swallow clicks. It is (re)activated right after `onSelectionEnd`, hence the delay.
+      queueMicrotask(() => optionsStore.setState({ nodesSelectionActive: false }))
       const { zoom } = reactFlow.getViewport()
       if (zoom < EDIT_MIN_ZOOM) {
         const scale = el.textScale ?? 1
@@ -443,7 +465,7 @@ function CanvasWorkspaceInner({
         })
       }
     },
-    [reactFlow, readOnly],
+    [optionsStore, reactFlow, readOnly],
   )
 
   const handleEditorContent = useCallback(
@@ -473,12 +495,13 @@ function CanvasWorkspaceInner({
   )
 
   const createTextAt = useCallback(
-    (position: XYPosition) => {
+    (position: XYPosition, width?: number) => {
       let created: { id: string; element: CanvasTextElement } | null = null
       applyEdit((prev) => {
         const result = addTextElementToCanvas(prev, {
           x: position.x,
           y: position.y,
+          ...(width === undefined ? {} : { w: width }),
           text: '',
         })
         const element = result.doc.elements[result.elementId]
@@ -490,24 +513,6 @@ function CanvasWorkspaceInner({
     },
     [applyEdit, enterEdit],
   )
-
-  const handleAddTextBox = useCallback(() => {
-    if (readOnly) return
-    let createdId: string | null = null
-    applyEdit((prev) => {
-      const count = Object.keys(prev.elements).length
-      const offsetX = 80 + (count % 5) * 48
-      const offsetY = 80 + Math.floor(count / 5) * 48 + (count % 5) * 24
-      const result = addTextElementToCanvas(prev, {
-        x: offsetX,
-        y: offsetY,
-        text: `${en.canvas.newTextDefault} ${count + 1}`,
-      })
-      createdId = result.elementId
-      return result.doc
-    })
-    if (createdId !== null) selectOnly([createdId])
-  }, [applyEdit, readOnly, selectOnly])
 
   const selectedList = useMemo(() => [...effectiveSelected], [effectiveSelected])
 
@@ -606,6 +611,28 @@ function CanvasWorkspaceInner({
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
     const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
     return { anchor: reactFlow.screenToFlowPosition({ x, y }), align: 'center' }
+  }, [reactFlow])
+
+  /** "Add text": a new box in the middle of the current view, ready to type (`FR-CVS-02`). */
+  const handleAddTextBox = useCallback(() => {
+    const { anchor } = centerPlacement()
+    const position = {
+      x: Math.round(anchor.x - DEFAULT_TEXT_BOX_WIDTH / 2),
+      y: Math.round(anchor.y),
+    }
+    const taken = Object.values(docRef.current.elements)
+    while (taken.some((el) => el.x === position.x && el.y === position.y)) {
+      position.x += ADD_TEXT_CASCADE
+      position.y += ADD_TEXT_CASCADE
+    }
+    createTextAt(position)
+  }, [centerPlacement, createTextAt])
+
+  /** Fits the whole content (`Shift+1`, `FR-CVS-01`); same view as the Controls fit button. */
+  const fitContent = useCallback(() => {
+    if (Object.keys(docRef.current.elements).length === 0) return false
+    void reactFlow.fitView({ ...FIT_VIEW_OPTIONS, duration: prefersReducedMotion() ? 0 : 200 })
+    return true
   }, [reactFlow])
 
   /** Paste goes to the pointer, or beside the edited box while editing (`FR-IMG-01`). */
@@ -770,6 +797,8 @@ function CanvasWorkspaceInner({
           if (!ids.some((id) => docRef.current.elements[id]?.type === 'text')) return false
           applyEdit((prev) => toggleTextElementsMark(prev, ids, action.mark))
           return true
+        case 'fit':
+          return fitContent()
         case 'undo':
         case 'redo':
           return stepHistory(action.type)
@@ -785,6 +814,7 @@ function CanvasWorkspaceInner({
       duplicateSelected,
       enterEdit,
       exitEdit,
+      fitContent,
       openImagePicker,
       stepHistory,
     ],
@@ -806,6 +836,28 @@ function CanvasWorkspaceInner({
     (event: React.MouseEvent) => {
       if (readOnly || tool !== 'text') return
       createTextAt(reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
+      setTool('select')
+    },
+    [createTextAt, reactFlow, readOnly, tool],
+  )
+
+  /** Text tool drag: React Flow draws the rectangle; its top-left and width become the box. */
+  const handleSelectionEnd = useCallback(
+    (event: React.MouseEvent) => {
+      const press = pressPointRef.current
+      if (readOnly || tool !== 'text' || press === null) return
+      const wide = Math.abs(event.clientX - press.x) >= TEXT_DRAG_MIN_PX
+      const left = wide ? Math.min(event.clientX, press.x) : press.x
+      const start = reactFlow.screenToFlowPosition({
+        x: left,
+        y: Math.min(event.clientY, press.y),
+      })
+      const { zoom } = reactFlow.getViewport()
+      const width = Math.min(
+        TEXT_RESIZE_POLICY.maxW,
+        Math.max(TEXT_RESIZE_POLICY.minW, Math.abs(event.clientX - press.x) / zoom),
+      )
+      createTextAt(start, wide ? width : undefined)
       setTool('select')
     },
     [createTextAt, reactFlow, readOnly, tool],
@@ -933,6 +985,9 @@ function CanvasWorkspaceInner({
             onDoubleClick={handleDoubleClick}
             onDragOver={handleDragOver}
             onDrop={handleDrop}
+            onPointerDownCapture={(event) => {
+              pressPointRef.current = { x: event.clientX, y: event.clientY }
+            }}
             onPointerMove={(event) => {
               lastPointerRef.current = { x: event.clientX, y: event.clientY }
             }}
@@ -948,6 +1003,7 @@ function CanvasWorkspaceInner({
               onNodeDragStop={handleNodeDragStop}
               onNodeDoubleClick={handleNodeDoubleClick}
               onPaneClick={handlePaneClick}
+              onSelectionEnd={handleSelectionEnd}
               onlyRenderVisibleElements={true}
               nodesDraggable={!readOnly && !handMode}
               nodesConnectable={false}
@@ -968,14 +1024,27 @@ function CanvasWorkspaceInner({
               fitView={nodes.length > 0}
               fitViewOptions={FIT_VIEW_OPTIONS}
             >
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={20}
-                size={1}
-                color="var(--border)"
-                bgColor="var(--bg)"
-              />
-              <Controls showInteractive={false} />
+              {gridVisible ? (
+                <Background
+                  variant={BackgroundVariant.Dots}
+                  gap={20}
+                  size={1}
+                  color="var(--border)"
+                  bgColor="var(--bg)"
+                />
+              ) : null}
+              <Controls showInteractive={false} fitViewOptions={FIT_VIEW_OPTIONS}>
+                <ControlButton
+                  data-testid="canvas-grid-toggle"
+                  aria-label={en.canvas.grid}
+                  aria-pressed={gridVisible}
+                  title={en.canvas.grid}
+                  onClick={toggleGrid}
+                  className={cn(!gridVisible && 'opacity-50')}
+                >
+                  <Grip className="fill-none!" aria-hidden="true" />
+                </ControlButton>
+              </Controls>
               {editingElement && activeEditingId ? (
                 <ViewportPortal>
                   <div

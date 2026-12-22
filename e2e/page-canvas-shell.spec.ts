@@ -456,6 +456,8 @@ test.describe('NodePageShell & static React Flow canvas E2E [T4.1, T4.2, FR-PAGE
     await expect(page.getByTestId('canvas-workspace')).toHaveAttribute('data-element-count', '4')
     await page.getByTestId('canvas-add-text').click()
     await expect(page.getByTestId('canvas-workspace')).toHaveAttribute('data-element-count', '5')
+    await page.keyboard.type('New note 5')
+    await page.keyboard.press('Escape')
     await expect(page.getByTestId('node-page-save-status')).toHaveAttribute(
       'data-status',
       'saved',

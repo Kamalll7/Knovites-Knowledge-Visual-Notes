@@ -1,7 +1,7 @@
 # 0004 — Klien GitHub REST untuk Browser: Thin `fetch` Client vs `octokit` (Spike S1)
 
 - **Tanggal:** 2026-11-21
-- **Status:** diusulkan (`[Rekomendasi]` untuk M6; `octokit@5.0.5` hanya di `devDependencies` saat S1)
+- **Status:** diterima (disetujui pemilik 2026-12-22; mengubah keputusan [LOCKED] "GitHub: Octokit" di `docs/prd.md` §3)
 - **Task terkait:** Spike S1, M6 / `T6.2`, `FR-SYNC-01..08` (`docs/spec-storage-sync.md`, `docs/plan.md`)
 
 ## Konteks
@@ -36,12 +36,12 @@ Milestone M6 membutuhkan klien browser-only untuk berkomunikasi langsung dengan 
 Untuk **Spike S1**:
 - Memasang `octokit@5.0.5` hanya sebagai `devDependency` agar perbandingan nyata di browser dapat diukur dan dipastikan lisensinya (`MIT`).
 
-**Rekomendasi untuk M6 (`[Rekomendasi]` — menunggu konfirmasi pemilik):**
+**Untuk M6 (disetujui pemilik 2026-12-22):**
 - Memakai **Thin native `fetch` client** di `src/sync/` (berdasarkan prototipe [`fetch-client.ts`](../../spikes/s1-github-git-data/fetch-client.ts)) daripada memaketkan `octokit` penuh ke produksi, dengan opsi memakai paket `@octokit/types` atau fixture lokal sebagai acuan tipe bila diperlukan.
+- File teks (`node.json`, `canvas.json`) dikirim inline lewat `content` di `POST /git/trees`; gambar tetap lewat `POST /git/blobs`.
 
 ## Dampak
 
 - **Ukuran bundle produksi:** Menghemat **44.26 KB gzip** (~207 KB raw JS) dibanding `octokit@5.0.5`. Bahkan bila diletakkan di initial chunk (~190.82 KB + 3.12 KB ≈ 194 KB vs 600 KB budget), margin anggaran performa tetap sangat longgar.
 - **Keamanan & aturan `AGENTS.md`:** Tidak ada ketergantungan runtime baru ke produksi saat S1 (`src/` tidak berubah). Jika pemilik memilih Thin `fetch` di M6, `octokit` dari `devDependencies` dapat dihapus saat memasuki M6 (atau tetap dev-only untuk referensi/skrip).
 - **Kepatuhan retry & redaction:** Klien tipis memastikan zero retry liar pada `403`/`429` dan memusatkan redaksi token + pembatas konkurensi di satu lapisan fetch.
-
