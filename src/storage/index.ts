@@ -32,6 +32,7 @@ export {
 export {
   cacheBlobs,
   clearLocalData,
+  eraseEverything,
   forgetSyncedVersions,
   getMissingAssetSha,
   getUnloadedCanvasSha,
@@ -89,7 +90,13 @@ export {
   type StoredNodeRecord,
   type SyncStateRecord,
 } from '@/storage/types'
-export { requestPersistentStorage, type StoragePersistNavigator } from '@/storage/persist'
+export { listExportFiles, type ExportFile } from '@/storage/export-repository'
+export {
+  readStorageUsage,
+  requestPersistentStorage,
+  type StoragePersistNavigator,
+  type StorageUsage,
+} from '@/storage/persist'
 export {
   createBrowserTabLockCoordinator,
   createFakeTabLockRegistry,

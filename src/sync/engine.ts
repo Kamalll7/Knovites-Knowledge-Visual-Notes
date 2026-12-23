@@ -204,6 +204,11 @@ export class SyncEngine {
     await storeAssetBytes(this.db, nodeId, path, sha, await this.client.getBlob(sha, signal))
   }
 
+  /** Content of any file of the repository, for an export (`FR-EXP-01`). Nothing is stored. */
+  downloadFile(sha: string, signal?: AbortSignal): Promise<Uint8Array> {
+    return this.client.getBlob(sha, signal)
+  }
+
   /** Fills in all remaining canvases, so that search and cross-links know them. */
   async loadRemainingCanvases(signal: AbortSignal, onBatch: () => Promise<void>): Promise<void> {
     const missing = await listUnloadedCanvases(this.db)
