@@ -42,6 +42,8 @@ Fault injection yang wajib tersedia: push konkuren (ref maju di antara dua langk
 - **E11** Dua tab: tab kedua baca saja, **Take over** berfungsi.
 - **E12** Export zip: struktur dan isi sama dengan yang di fake repo.
 
+Selain itu `e2e/a11y.spec.ts` memeriksa semua layar utama dengan axe (WCAG 2.1 AA, kedua tema), dan `e2e/production.spec.ts` menjalankan build produksi untuk memastikan Content Security Policy tidak merusak apa pun. Playwright membuat build itu sendiri di port 4174.
+
 ### 9.5 Visual dan performa
 
 - Playwright mengambil screenshot peta untuk tiap dataset (`spec-map.md`) dan halaman node dengan kanvas contoh. Agent wajib **melihat** screenshot itu dan memperbaiki masalah yang tampak (tumpang tindih, label terpotong, kontras) sebelum menutup task UI.

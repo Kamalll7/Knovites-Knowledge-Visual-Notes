@@ -75,6 +75,20 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-23 — Export, settings, dan polish (M7)
+
+- Task: T7.1–T7.3 / FR-EXP-01, FR-SET-01..04, `spec-ui-nfr.md` §7.3, §7.4, §8.3
+- Keputusan sementara (opsi paling sederhana):
+  1. **Isi zip** adalah keadaan repo setelah sync berikutnya: edit yang belum terkirim ikut, file yang tidak dikenal aplikasi ikut, catatan yang baru dihapus tidak ikut.
+  2. **Isi yang belum pernah diunduh** diambil dari GitHub saat export dan tidak disimpan. Bila tidak bisa diambil, zip tetap dibuat dan pengguna diberi tahu berapa file yang tidak ikut.
+  3. **Reset local data** menghapus semuanya di browser: catatan, token, log, dan preferensi, lalu memuat ulang aplikasi. GitHub tidak disentuh. Tanpa koneksi tidak ada nama repo untuk diketik, jadi yang diketik adalah `knovites`.
+  4. **Log error** hanya berisi jenis dan letak error, tanpa pesannya, karena pesan editor bisa mengutip isi catatan.
+  5. **Content Security Policy** (§7.3) belum punya task di `plan.md`, jadi dikerjakan di M7. Hanya ada di build, karena dev server butuh skrip inline. `style-src` memerlukan `'unsafe-inline'` untuk TipTap dan Radix. `frame-ancestors` tidak bisa dipasang lewat meta tag.
+  6. **Zod memakai mode `jitless`**, karena cara cepatnya membuat kode saat berjalan dan ditolak CSP.
+  7. **Warna tema terang** `--danger`, `--warning`, dan `--status-learning` digelapkan sedikit agar memenuhi kontras WCAG AA.
+  8. Tautan "Sample Node" dan tombol contoh notifikasi dihapus. Palette mendapat perintah "Keyboard shortcuts", supaya daftar pintasan juga bisa dibuka tanpa tombol `?`.
+- Perlu keputusan pemilik: tidak
+
 ### 2026-12-22 — Sinkronisasi GitHub (M6)
 
 - Task: T6.1–T6.10 / FR-ONB-01..08, FR-SYNC-01..09, FR-CNF-01..05

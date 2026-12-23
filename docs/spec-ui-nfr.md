@@ -27,7 +27,7 @@
 ### 7.3 Keamanan
 
 - Token hanya di IndexedDB. Tidak pernah di log, URL, atau pesan error. UI dan README memberi peringatan jelas bahwa token berada di browser: pakai fine-grained token satu repo dan jangan dipakai di perangkat bersama.
-- Content Security Policy lewat meta tag: `default-src 'self'`, `connect-src 'self' https://api.github.com`, `img-src 'self' blob: data:`, tanpa `unsafe-eval`. Inline style hanya jika memang diperlukan.
+- Content Security Policy lewat meta tag: `default-src 'self'`, `connect-src 'self' https://api.github.com`, `img-src 'self' blob: data:`, tanpa `unsafe-eval`. Inline style hanya jika memang diperlukan (TipTap dan Radix memerlukannya). Dipasang saat build di `vite.config.ts`.
 - ESLint melarang `dangerouslySetInnerHTML` dan `innerHTML`.
 - Isi repo diperlakukan sebagai data tak tepercaya: validasi Zod dan whitelist di setiap load.
 - `pnpm audit` di CI, lockfile di-commit, dan jangan jalankan postinstall script yang tidak perlu.

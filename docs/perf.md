@@ -191,3 +191,7 @@ Diukur 2026-12-22 dengan build produksi, 220 node (440 file), koneksi rumah, wak
 - Perubahannya: unduhan kanvas di latar belakang memakai 6 jalur, bukan 3. Selisih "Peta tampil" hanya variasi jaringan.
 - Tidak ada jawaban 403 atau 429. Batasnya 5.000 permintaan per jam.
 - Biaya utamanya satu permintaan per file. Pengambilan massal lewat GraphQL (ditunda di FR-SYNC-02) bisa memangkasnya bila impor besar terasa lambat. Impor hanya terjadi sekali per perangkat, setelahnya hanya file yang berubah.
+
+## 11. Bundle setelah M7 (`T7.3`)
+
+Diukur 2026-12-23 dengan `pnpm build && pnpm check:bundle`: bundle awal **309,16 KB dari 600 KB** gzip. fflate dimuat hanya saat export (chunk terpisah 5,33 KB gzip).
