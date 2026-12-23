@@ -114,11 +114,20 @@ test('palette commands, keyboard use, and focus [T5.2, FR-SRC-02]', async ({ pag
     'Sync nowGitHub is not connected',
     'Open settings',
     'Toggle theme',
-    'Export zipNot available yet',
+    'Export zip',
+    'Keyboard shortcuts',
   ])
   await capture(page, 'm5-palette-commands-dark.png')
   // Unavailable commands are skipped, and the list wraps around.
-  for (const id of ['go-to-map', 'toggle-layout', 'open-settings', 'toggle-theme', 'new-node']) {
+  for (const id of [
+    'go-to-map',
+    'toggle-layout',
+    'open-settings',
+    'toggle-theme',
+    'export-zip',
+    'shortcuts',
+    'new-node',
+  ]) {
     await page.keyboard.press('ArrowDown')
     await expect(page.getByTestId(`palette-command-${id}`)).toHaveAttribute('aria-selected', 'true')
   }

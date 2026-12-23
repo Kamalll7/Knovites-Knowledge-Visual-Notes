@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { FakeGitHub } from '../src/testing/fake-github/index'
 
 /** Answers every request to GitHub from memory. Nothing leaves the machine. */
-export async function useFakeGitHub(page: Page, github: FakeGitHub) {
+export async function serveFakeGitHub(page: Page, github: FakeGitHub) {
   await page.route('https://api.github.com/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())

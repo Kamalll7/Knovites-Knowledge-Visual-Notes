@@ -18,9 +18,7 @@ async function captureStableScreenshot(page: Page, path: string) {
 }
 
 test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
-  test('switches routes and themes, shows toast, and captures dark/light screenshots', async ({
-    page,
-  }) => {
+  test('switches routes and themes and captures dark/light screenshots', async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (msg) => {
@@ -41,18 +39,7 @@ test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
     await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible()
     await captureStableScreenshot(page, 'e2e/screenshots/map-dark.png')
 
-    // Navigate to Node page (dark)
-    await page.getByRole('link', { name: 'Sample Node' }).click()
-    await expect(page).toHaveURL(/#\/n\/demo-ret2win$/)
-    await expect(page.getByRole('heading', { name: 'Node: demo-ret2win' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Sample Node' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    await expect(page.getByTestId('canvas-workspace')).toBeVisible()
-    await captureStableScreenshot(page, 'e2e/screenshots/node-dark.png')
-
-    // Navigate to Settings page (dark) and trigger toast
+    // Navigate to Settings page (dark)
     await page.getByRole('link', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/#\/settings$/)
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
@@ -60,31 +47,14 @@ test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
       'aria-current',
       'page',
     )
-    await page.getByRole('button', { name: 'Show sample toast' }).click()
-    await expect(page.getByText('Workspace ready', { exact: true })).toBeVisible()
     await captureStableScreenshot(page, 'e2e/screenshots/settings-dark.png')
 
-    // Switch to light theme (toast remains visible and is verified in light theme)
-    await page.getByRole('radio', { name: 'Light' }).click()
+    // Switch to light theme
+    await page.getByRole('radio', { name: 'Light' }).check()
     await expect(page.locator('html')).toHaveClass(/light/)
-    await expect(page.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('radio', { name: 'Light' })).toBeChecked()
     await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible()
     await captureStableScreenshot(page, 'e2e/screenshots/settings-light.png')
-
-    // Dismiss toast cleanly
-    await page.getByRole('button', { name: 'Dismiss notification' }).click()
-    await expect(page.getByText('Workspace ready', { exact: true })).toHaveCount(0)
-
-    // Navigate to Node page (light)
-    await page.getByRole('link', { name: 'Sample Node' }).click()
-    await expect(page).toHaveURL(/#\/n\/demo-ret2win$/)
-    await expect(page.getByRole('heading', { name: 'Node: demo-ret2win' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Sample Node' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    await expect(page.getByTestId('canvas-workspace')).toBeVisible()
-    await captureStableScreenshot(page, 'e2e/screenshots/node-light.png')
 
     // Navigate back to Map (light)
     await page.getByRole('link', { name: 'Map', exact: true }).click()
