@@ -1,6 +1,7 @@
-import { Compass, FileText, Moon, Search, Settings, Sun } from 'lucide-react'
+import { Compass, Moon, Search, Settings, Sun } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
+import { useShortcutsDialog } from '@/app/useShortcutsDialog'
 import { useSearchDialog } from '@/app/search/useSearchDialog'
 import { useSync } from '@/app/sync/sync-context'
 import { useSyncUi } from '@/app/sync/sync-ui-context'
@@ -10,19 +11,20 @@ import { useTheme } from '@/app/theme-context'
 import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
 import { CommandPalette } from '@/features/search/CommandPalette'
+import { ShortcutsDialog } from '@/features/shortcuts/ShortcutsDialog'
 import { SyncIndicator } from '@/features/sync-status/SyncIndicator'
 import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
+import { IS_MAC } from '@/ui/lib/platform'
+import { useReturnFocus } from '@/ui/lib/use-return-focus'
 import { cn } from '@/ui/lib/utils'
 
 const NAV_ITEMS = [
   { to: '/', label: en.nav.map, icon: Compass, end: true },
-  { to: '/n/demo-ret2win', label: en.nav.sampleNode, icon: FileText, end: false },
   { to: '/settings', label: en.nav.settings, icon: Settings, end: true },
 ] as const
 
-const SEARCH_KEYS =
-  typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
+const SEARCH_KEYS = IS_MAC ? '⌘K' : 'Ctrl K'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { resolvedTheme, toggleTheme } = useTheme()
@@ -33,6 +35,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const undoDelete = useWorkspaceStore((state) => state.undoDelete)
   const clearLastUndoResult = useWorkspaceStore((state) => state.clearLastUndoResult)
   const search = useSearchDialog()
+  const shortcuts = useShortcutsDialog()
+  useReturnFocus(shortcuts.open, shortcuts.returnFocus)
   const syncUi = useSyncUi()
   const connected = useSync((state) => state.connection !== null)
   const activeUndoToastIdRef = useRef<string | null>(null)
@@ -47,6 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       activeUndoToastIdRef.current = notify({
         title: `${en.undoToast.deletedPrefix} "${label}"`,
         durationMs: UNDO_DELETE_TIMEOUT_MS,
+        countdown: true,
         action: {
           label: en.undoToast.undoButton,
           altText: en.undoToast.undoButton,
@@ -134,13 +139,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               variant="outline"
               size="sm"
               data-testid="open-search"
-              aria-label={en.search.open}
               aria-keyshortcuts="Control+K Meta+K"
               title={`${en.search.open} (${SEARCH_KEYS})`}
               onClick={() => search.setOpen(true)}
             >
               <Search className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{en.search.open}</span>
+              <span className="sr-only sm:not-sr-only">{en.search.open}</span>
               <kbd className="hidden font-sans text-[11px] text-muted-foreground md:inline">
                 {SEARCH_KEYS}
               </kbd>
@@ -180,7 +184,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         open={search.open}
         onOpenChange={search.setOpen}
         onReturnFocus={search.returnFocus}
+        onShowShortcuts={shortcuts.show}
       />
+      {shortcuts.open ? <ShortcutsDialog onClose={shortcuts.close} /> : null}
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 import type { AssetOperationResult, LoadedPageCanvas, StoreOperationResult } from '@/app/store'
 import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
-import { createEmptyCanvas, type CanvasJson } from '@/domain/schema'
+import type { CanvasJson } from '@/domain/schema'
 import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
 import { computeBacklinks, type TreeNode } from '@/domain/tree'
@@ -114,11 +114,7 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
       : undefined
 
   const isReadOnly =
-    view.kind === 'sample' ||
-    isReadOnlyTab ||
-    storageError !== null ||
-    targetCorrupt ||
-    targetNewerSchema !== undefined
+    isReadOnlyTab || storageError !== null || targetCorrupt || targetNewerSchema !== undefined
 
   const handleSaveDoc = useCallback(
     async (nextDoc: CanvasJson, revision: number): Promise<boolean | 'stale'> => {
@@ -228,20 +224,8 @@ export function NodePageRoute({ forcedNodeId }: NodePageRouteProps = {}) {
     view.kind,
   ])
 
-  const sampleDoc = useMemo(() => createEmptyCanvas(), [])
-
   const canvasSlot =
-    view.kind === 'sample' ? (
-      <Suspense fallback={<NodePageCanvasSkeleton />}>
-        <LazyCanvasWorkspace
-          key={view.nodeId}
-          nodeId={view.nodeId}
-          initialDoc={sampleDoc}
-          isHome={false}
-          readOnly={true}
-        />
-      </Suspense>
-    ) : activeNodeId !== null && loadedCanvas !== null ? (
+    activeNodeId !== null && loadedCanvas !== null ? (
       <Suspense fallback={<NodePageCanvasSkeleton />}>
         <LazyCanvasWorkspace
           key={activeNodeId}

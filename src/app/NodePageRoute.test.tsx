@@ -168,7 +168,7 @@ describe('T4.1 NodePageShell & NodePageRoute [T4.1, FR-PAGE]', () => {
     db.close()
   })
 
-  it('shows read-only banner for corrupt/newer-schema canvas and preserves demo-ret2win sample route', async () => {
+  it('shows read-only banner for corrupt/newer-schema canvas', async () => {
     const { db, store } = await createSeededTestEnv('t41-corrupt-and-sample-test')
     await saveInvalidRootCanvas(db, {
       rawJson: '{"schema":99,"elements":{}}',
@@ -177,13 +177,8 @@ describe('T4.1 NodePageShell & NodePageRoute [T4.1, FR-PAGE]', () => {
     })
     await store.getState().hydrate()
 
-    const { unmount } = renderNodeRoute(store, '/n/__root__')
+    renderNodeRoute(store, '/n/__root__')
     expect(screen.getByTestId('node-page-readonly-banner')).toBeInTheDocument()
-    unmount()
-
-    renderNodeRoute(store, '/n/demo-ret2win')
-    expect(screen.getByRole('heading', { name: 'Node: demo-ret2win' })).toBeInTheDocument()
-    expect(screen.queryByTestId('node-page-not-found')).not.toBeInTheDocument()
 
     store.getState().dispose()
     db.close()
@@ -244,7 +239,7 @@ describe('node page metadata, children, and info [FR-PAGE-01, FR-PAGE-03, FR-PAG
     expect(node.meta.createdAt).toBe('2026-11-27T10:00:00Z')
     expect(node.path).toBe('pwn/heap')
     // Keyboard users stay where they were.
-    expect(screen.getByTestId('node-page-title')).toHaveFocus()
+    await waitFor(() => expect(screen.getByTestId('node-page-title')).toHaveFocus())
 
     fireEvent.click(screen.getByTestId('node-page-title'))
     const again = screen.getByTestId('node-page-title-input')

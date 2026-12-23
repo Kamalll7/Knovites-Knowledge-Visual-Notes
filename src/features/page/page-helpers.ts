@@ -5,10 +5,6 @@ import {
   type RootHomeState,
 } from '@/app/store'
 import { VIRTUAL_ROOT_ID, isVirtualRootId, type TreeNode, type TreeState } from '@/domain/tree'
-import { en } from '@/i18n/en'
-
-/** Legacy sample route ID kept for T0.4 shell & navigation tests (`e2e/shell.spec.ts`). */
-export const SAMPLE_DEMO_NODE_ID = 'demo-ret2win' as const
 
 export type NodePageSaveStatus = 'idle' | 'lazy-empty' | 'saving' | 'saved' | 'error' | 'readonly'
 export type RightPanelTab = 'links' | 'children' | 'info'
@@ -22,7 +18,6 @@ export interface PageBreadcrumbItem {
 export type ResolvedNodePageView =
   | { readonly kind: 'loading'; readonly nodeId: string }
   | { readonly kind: 'not-found'; readonly nodeId: string }
-  | { readonly kind: 'sample'; readonly nodeId: string; readonly title: string }
   | {
       readonly kind: 'home'
       readonly nodeId: typeof VIRTUAL_ROOT_ID
@@ -87,14 +82,6 @@ export function resolveNodePageView(params: {
         node,
         ancestors: buildNodeAncestors(tree, node),
       }
-    }
-  }
-
-  if (rawNodeId === SAMPLE_DEMO_NODE_ID) {
-    return {
-      kind: 'sample',
-      nodeId: rawNodeId,
-      title: `${en.nodePage.titlePrefix}: ${rawNodeId}`,
     }
   }
 

@@ -3,6 +3,7 @@ import { ToastContext, type ToastContextValue, type ToastInput } from '@/app/toa
 import {
   ToastAction,
   ToastClose,
+  ToastCountdown,
   ToastDescription,
   ToastProvider,
   ToastRoot,
@@ -66,6 +67,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
                 </ToastAction>
               </div>
             ) : null}
+            {item.countdown ? <ToastCountdown durationMs={item.durationMs ?? 5000} /> : null}
           </ToastRoot>
         ))}
         <ToastViewport />

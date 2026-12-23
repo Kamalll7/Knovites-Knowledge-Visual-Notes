@@ -23,7 +23,7 @@ import {
 import { WorkspaceStoreContext } from '@/app/workspace-context'
 import { VIRTUAL_ROOT_ID } from '@/domain/tree'
 import { NodePageRoute } from '@/app/NodePageRoute'
-import { SettingsPlaceholder } from '@/features/settings/SettingsPlaceholder'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { en } from '@/i18n/en'
 import {
   createBrowserTabLockCoordinator,
@@ -94,7 +94,7 @@ function AppRoutes() {
         path="/settings"
         element={
           <ErrorBoundary resetKey={location.pathname}>
-            <SettingsPlaceholder />
+            <SettingsPage />
           </ErrorBoundary>
         }
       />
@@ -170,6 +170,21 @@ export function App({ workspaceStore }: AppProps) {
 
   const [search] = useState(() => createSearchService(store))
   useEffect(() => search.start(), [search])
+
+  // Errors outside of rendering, which no error boundary sees (`FR-SET-04`).
+  useEffect(() => {
+    const report = (code: string, error: unknown) => {
+      if (error instanceof Error) store.getState().reportError(code, error)
+    }
+    const handleError = (event: ErrorEvent) => report('app_error', event.error)
+    const handleRejection = (event: PromiseRejectionEvent) => report('app_error', event.reason)
+    window.addEventListener('error', handleError)
+    window.addEventListener('unhandledrejection', handleRejection)
+    return () => {
+      window.removeEventListener('error', handleError)
+      window.removeEventListener('unhandledrejection', handleRejection)
+    }
+  }, [store])
 
   useEffect(() => {
     if (!coordinator) return

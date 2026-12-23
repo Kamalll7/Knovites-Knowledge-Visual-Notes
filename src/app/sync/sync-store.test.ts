@@ -370,3 +370,36 @@ describe('when to sync [T6.6, T6.7, FR-SYNC-01, FR-SYNC-04, FR-SYNC-06, FR-SYNC-
     expect(text).not.toContain(github.token)
   })
 })
+
+describe('export and reset [T7.1, T7.2, FR-EXP-01, FR-SET-02]', () => {
+  it('exports one zip at a time, also without a connection', async () => {
+    const { sync, device } = await setup(github)
+    await device.add('PWN')
+    const first = sync().exportZip()
+    expect(await sync().exportZip()).toBeNull()
+    expect(await first).toMatchObject({ files: 3, missing: [] })
+    expect(sync().exporting).toBeNull()
+  })
+
+  it('a reset leaves nothing behind, and GitHub untouched', async () => {
+    await github.commitFiles({ 'knovites.json': META })
+    const { sync, device, settled } = await setup(github, { connected: true })
+    await device.add('PWN')
+    await sync().syncNow()
+    await settled('synced')
+    const files = github.files()
+    const commits = github.history().length
+    expect(await sync().resetLocalData()).toBe(true)
+    expect(sync().connection).toBeNull()
+    for (const table of device.db.tables) expect(await table.count()).toBe(0)
+    expect(github.files()).toEqual(files)
+    expect(github.history()).toHaveLength(commits)
+  })
+
+  it('a read-only tab cannot reset', async () => {
+    const { controller, sync, device } = await setup(github, { connected: true })
+    await controller.start('readonly')
+    expect(await sync().resetLocalData()).toBe(false)
+    expect(await loadConnection(device.db)).not.toBeNull()
+  })
+})

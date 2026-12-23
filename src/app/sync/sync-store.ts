@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
+import { buildExportZip, type ExportResult } from '@/app/export/build-zip'
 import type { WorkspaceStoreApi } from '@/app/store'
 import type { ConflictChoice, MergeConflict } from '@/domain/merge'
 import { serializeCanvasJson, serializeNodeJson } from '@/domain/serialize'
@@ -7,6 +8,7 @@ import {
   appendErrorLog,
   applyChangeset,
   clearLocalData,
+  eraseEverything,
   forgetSyncedVersions,
   getErrorLogs,
   isDemoWorkspace,
@@ -96,6 +98,7 @@ export interface SyncState {
   readonly lastSyncedAt: string | null
   readonly autoSyncSeconds: number
   readonly event: SyncEvent | null
+  readonly exporting: { done: number; total: number } | null
 
   syncNow: () => Promise<void>
   pullOnly: () => Promise<void>
@@ -113,6 +116,10 @@ export interface SyncState {
     decisions: ReadonlyArray<{ conflict: MergeConflict; choice: ConflictChoice }>,
   ) => Promise<{ ok: true } | { ok: false; message: string }>
   loadLog: () => Promise<ErrorLogRecord[]>
+  /** Packs all notes (`FR-EXP-01`); `null` when an export is already running. */
+  exportZip: () => Promise<ExportResult | null>
+  /** Empties the database of this browser. The page has to be reloaded afterwards (`FR-SET-02`). */
+  resetLocalData: () => Promise<boolean>
   clearEvent: () => void
 }
 
@@ -157,6 +164,7 @@ const INITIAL: SyncState = {
   lastSyncedAt: null,
   autoSyncSeconds: 30,
   event: null,
+  exporting: null,
   syncNow: async () => {},
   pullOnly: async () => {},
   cancel: () => {},
@@ -168,6 +176,8 @@ const INITIAL: SyncState = {
   setAutoSyncSeconds: async () => {},
   resolveConflicts: unavailable,
   loadLog: async () => [],
+  exportZip: unavailable,
+  resetLocalData: async () => false,
   clearEvent: () => {},
 }
 
@@ -575,6 +585,38 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
       },
 
       loadLog: async () => (await getErrorLogs(db)).reverse(),
+      exportZip: async () => {
+        if (get().exporting) return null
+        set({ exporting: { done: 0, total: 0 } })
+        try {
+          // The latest edits belong in a backup. A read-only tab has none of its own.
+          if (role === 'writer') await saveOpenEdits(workspace).catch(() => {})
+          const active = engine
+          return await buildExportZip({
+            db,
+            now: new Date(),
+            download: active && get().online ? (sha) => active.downloadFile(sha) : null,
+            onProgress: (exporting) => set({ exporting }),
+          })
+        } finally {
+          set({ exporting: null })
+        }
+      },
+
+      resetLocalData: async () => {
+        if (role !== 'writer') return false
+        await interrupt()
+        attach(null)
+        if (workspace.getState().storageError !== null) await eraseEverything(db)
+        else {
+          await workspace.getState().applyExternal(async () => {
+            await eraseEverything(db)
+            return { result: undefined, changedCanvases: null }
+          })
+        }
+        return true
+      },
+
       clearEvent: () => set({ event: null }),
     }
   }

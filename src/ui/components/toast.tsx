@@ -94,6 +94,18 @@ export function ToastAction({
   )
 }
 
+/** Bar that runs out with the toast. Without motion it would say nothing, so it is hidden then. */
+export function ToastCountdown({ durationMs }: { readonly durationMs: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="toast-countdown"
+      className="toast-countdown absolute inset-x-0 bottom-0 h-0.5 bg-primary motion-reduce:hidden"
+      style={{ animationDuration: `${durationMs}ms` }}
+    />
+  )
+}
+
 export function ToastClose({ className, ...props }: React.ComponentProps<typeof RadixToast.Close>) {
   return (
     <RadixToast.Close

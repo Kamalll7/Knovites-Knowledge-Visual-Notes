@@ -6,7 +6,8 @@ import { MemoryRouter } from 'react-router'
 import { App } from '@/app/App'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { createDexieWorkspaceAdapter, createWorkspaceStore } from '@/app/store'
-import { createKnovitesDatabase } from '@/storage'
+import { WorkspaceStoreContext } from '@/app/workspace-context'
+import { createKnovitesDatabase, getErrorLogs } from '@/storage'
 import { Button } from '@/ui/components/button'
 
 describe('App shell, routing, theme, toast, and error boundary', () => {
@@ -22,12 +23,9 @@ describe('App shell, routing, theme, toast, and error boundary', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
-  it('navigates across Map, Node, and Settings routes and toggles theme', async () => {
+  it('navigates across Map and Settings routes and toggles theme', async () => {
     const user = userEvent.setup()
     render(<App />)
-
-    await user.click(screen.getByRole('link', { name: 'Sample Node' }))
-    expect(screen.getByRole('heading', { name: 'Node: demo-ret2win' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Settings' }))
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
@@ -44,8 +42,60 @@ describe('App shell, routing, theme, toast, and error boundary', () => {
     await user.click(screen.getByRole('radio', { name: 'Light' }))
     expect(document.documentElement.classList.contains('light')).toBe(true)
 
-    await user.click(screen.getByRole('button', { name: 'Show sample toast' }))
-    expect(screen.getByText('Workspace ready')).toBeInTheDocument()
+    // The map layout is set in the same place (`FR-SET-02`).
+    expect(screen.getByRole('radio', { name: 'Radial' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Horizontal' }))
+    expect(window.localStorage.getItem('knovites.map.orientation')).toBe('horizontal')
+  })
+
+  it('opens the shortcuts with "?" but not while typing [T7.3, FR-SET-03]', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.keyboard('{Control>}k{/Control}')
+    await user.keyboard('?')
+    expect(screen.getByTestId('palette-input')).toHaveValue('?')
+    expect(screen.queryByTestId('shortcuts-dialog')).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.keyboard('?')
+    expect(screen.getByTestId('shortcuts-dialog')).toHaveTextContent('Search and commands')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('shortcuts-dialog')).not.toBeInTheDocument()
+  })
+
+  it('records errors without their message [T7.3, FR-SET-04]', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const db = createKnovitesDatabase('app-error-log-test', {
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+    })
+    const store = createWorkspaceStore({ storage: createDexieWorkspaceAdapter(db) })
+    render(<App workspaceStore={store} />)
+    const error = new TypeError('secret note text')
+    window.dispatchEvent(new ErrorEvent('error', { error, message: error.message }))
+    function Boom(): never {
+      throw new RangeError('secret note text')
+    }
+    render(
+      <WorkspaceStoreContext.Provider value={store}>
+        <MemoryRouter>
+          <ErrorBoundary>
+            <Boom />
+          </ErrorBoundary>
+        </MemoryRouter>
+      </WorkspaceStoreContext.Provider>,
+    )
+    await waitFor(async () => {
+      const log = await getErrorLogs(db)
+      expect(log.map((entry) => entry.code).sort()).toEqual(['app_error', 'view_error'])
+      expect(JSON.stringify(log)).toContain('TypeError')
+      expect(JSON.stringify(log)).not.toContain('secret')
+    })
+    expect(
+      JSON.stringify(errorSpy.mock.calls.filter(([a]) => a === '[ErrorBoundary]')),
+    ).not.toContain('secret')
+    errorSpy.mockRestore()
+    store.getState().dispose()
+    db.close()
   })
 
   it('catches route errors in ErrorBoundary and supports retry', async () => {
