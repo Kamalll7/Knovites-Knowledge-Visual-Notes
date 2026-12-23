@@ -61,6 +61,7 @@ function StatusGlyph({
   return (
     <g
       data-testid={`node-status-${status}`}
+      role="img"
       aria-label={status}
       transform={`translate(${x0}, ${y0})`}
     >

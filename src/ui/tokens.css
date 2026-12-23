@@ -23,14 +23,14 @@
   --accent: #3451d1;
   --accent-fg: #ffffff;
   --accent-glow: rgba(59, 91, 219, 0.14);
-  --danger: #dc2626;
+  --danger: #b91c1c;
   --danger-fg: #ffffff;
-  --warning: #b45309;
+  --warning: #a84c08;
   --success: #047857;
 
   /* Node mastery status tokens */
-  --status-learning: #b45309;
-  --status-learning-bg: rgba(180, 83, 9, 0.12);
+  --status-learning: #a84c08;
+  --status-learning-bg: rgba(168, 76, 8, 0.12);
   --status-practiced: #1d4ed8;
   --status-practiced-bg: rgba(29, 78, 216, 0.12);
   --status-mastered: #047857;

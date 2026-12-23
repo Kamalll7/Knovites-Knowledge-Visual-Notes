@@ -56,7 +56,7 @@ export const MAP_THEME_PALETTES: Readonly<Record<MapThemeMode, MapThemePalette>>
     fgMuted: '#475569',
     accent: '#3451d1',
     status: Object.freeze({
-      learning: '#b45309',
+      learning: '#a84c08',
       practiced: '#1d4ed8',
       mastered: '#047857',
     }),
