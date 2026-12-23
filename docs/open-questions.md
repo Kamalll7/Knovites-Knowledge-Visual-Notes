@@ -75,6 +75,28 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-22 — Sinkronisasi GitHub (M6)
+
+- Task: T6.1–T6.10 / FR-ONB-01..08, FR-SYNC-01..09, FR-CNF-01..05
+- Keputusan sementara (opsi paling sederhana):
+  1. **Fake GitHub buatan sendiri, bukan msw.** Satu kelas tanpa dependency melayani tes unit (`fetch`) dan e2e (`page.route`). Hash tree-nya sama dengan `git write-tree`.
+  2. **Pull dan push berhenti selama ada konflik terbuka dan selama jendela Undo hapus 10 detik.** Editing tetap bisa.
+  3. **Dua versi elemen (Keep both):** salinan GitHub ditaruh di kanan elemen pengguna. Penandanya bingkai `warning` untuk teks dan alt "Conflict copy" untuk gambar, jadi format file tidak berubah.
+  4. **"For all" tidak pernah menghapus catatan.** Catatan yang dihapus di sini tetapi diubah di GitHub hanya terhapus bila "Delete note" dipilih langsung.
+  5. **Pindah ke repo lain** menanyakan nasib catatan di browser: tambahkan ke repo baru atau hapus dari browser. "Tambahkan" tidak tersedia bila ada halaman yang belum pernah diunduh dari repo lama.
+  6. **File rusak di GitHub tidak pernah ditimpa.** Edit lokal pada file itu tetap berstatus pending.
+  7. **File biasa yang menempati nama folder** tidak ditimpa. Panel sync menampilkannya sebagai "Not sent".
+  8. **Take over:** tab lama menjadi read-only dan sync-nya berhenti. Hanya tab penulis yang sync, menghubungkan, atau memutus.
+  9. **Order kembar:** `reorderNode` memberi kunci baru hanya pada sibling yang terdampak. Tetap `order_collision` bila sibling yang harus berubah adalah node read-only.
+  10. **`Ctrl/Cmd+S` tanpa koneksi** menyimpan edit yang tertunda dan memberi tahu bahwa catatan hanya ada di browser.
+  11. Tombol "Open sample node" di peta kosong diganti pilihan sambutan (FR-ONB-01). Tautan "Sample Node" di bar atas masih ada sampai M7.
+- Terbukti di T6.11: `permissions.push` di `GET /repos` menggambarkan hak pengguna, bukan hak token (`true` untuk repo yang tokennya hanya bisa membaca). Karena itu pemeriksaan koneksi juga membuat blob yang kosong atau yang isinya sudah ada. Ini tidak mengubah branch mana pun.
+- Bug yang ditemukan T6.11 dan sudah diperbaiki: bila dua perangkat memperbarui ref pada saat yang nyaris sama, GitHub menjawab 422 "Reference cannot be updated", bukan "Update is not a fast forward". Sync dulu berhenti dengan error permanen, kini menarik perubahan lalu mencoba lagi.
+- Bug yang ditemukan T6.11 dan sudah diperbaiki: node yang `node.json`-nya dirusak di GitHub mendapat ID baru di layar, sehingga halaman yang terbuka hilang dan link ke sana putus. Kini ID terakhir yang dikenal dipertahankan.
+- Hasil lain dari T6.11: 60 pembacaan ref tepat setelah push tidak pernah basi, jadi tidak ada penanganan khusus. Impor 220 node diukur di `docs/perf.md` §10.
+- Belum diuji di GitHub sungguhan: penolakan tulis (403) untuk token yang hanya bisa membaca. Perilakunya mengikuti dokumentasi dan diuji dengan fake.
+- Perlu keputusan pemilik: tidak.
+
 ### 2026-12-22 — Pencarian dan link silang (M5)
 - Task: T5.1, T5.2, T5.3 / FR-SRC-01 sampai 04, FR-LNK-01 sampai 03
 - Ambiguitas dan keputusan sementara (opsi paling sederhana):

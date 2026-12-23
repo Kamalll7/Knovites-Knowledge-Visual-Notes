@@ -189,7 +189,7 @@ Semua task M6 mengikuti hasil spike S1 (`docs/spikes/s1-github.md`). Jika ada pe
 5. Dataset besar hanya dimuat lewat `import()` dinamis di route dev; cek `check:bundle`. *[Terpenuhi di M3/`T3.8`: `DEV_HUD_EXCLUDED_FROM_PROD=PASS`, initial bundle `254.83 KB / 600 KB` gzip — lihat [`docs/perf.md`](perf.md).]*
 6. Ukur `hydrate` di browser sungguhan (bukan `fake-indexeddb`) di M3. *[Terpenuhi di M3/`T3.8`: Chromium IndexedDB `unbalanced150` `10.9 ms`, `large2000` `144.9 ms` via `e2e/map-perf.spec.ts` — lihat [`docs/perf.md`](perf.md).]*
 
-- **T6.1** Fake GitHub (msw) dengan semantik Git Data API dan fault injection (`testing.md` §9.3). **Done when:** ada tes bahwa fake menolak non-fast-forward dan menghitung SHA dengan benar.
+- **T6.1** Fake GitHub dengan semantik Git Data API dan fault injection (`testing.md` §9.3). **Done when:** ada tes bahwa fake menolak non-fast-forward dan menghitung SHA dengan benar.
 - **T6.2** Klien GitHub terbungkus di `sync/` (typed, retry dan backoff, rate limit, ETag).
 - **T6.3** UI onboarding dan koneksi, inisialisasi repo kosong (FR-ONB).
 - **T6.4** Initial pull, cache per blob SHA, progress, resume (FR-SYNC-02).
@@ -200,7 +200,7 @@ Semua task M6 mengikuti hasil spike S1 (`docs/spikes/s1-github.md`). Jika ada pe
 - **T6.9** Integrasi merge pada pull-merge dan UI konflik (FR-SYNC-05, FR-CNF-02, 03).
 - **T6.10** Konflik struktural (FR-CNF-04) dan fixture integrasi (FR-CNF-05).
 - **T6.11** QA manual dengan repo sungguhan (`testing.md` §9.7), perbaiki temuan. **Checkpoint pemilik.**
-- **Done when:** S3 dan S4 (kriteria sukses) tercapai, semua FR-SYNC dan FR-CNF P0 lulus, e2e E7 sampai E10 hijau.
+- **Done when:** S3 dan S4 (kriteria sukses) tercapai, semua FR-SYNC dan FR-CNF P0 lulus, e2e E7 sampai E10 hijau. *Status 2026-12-22: T6.1–T6.11 selesai di branch `m6-sync` (PR #3). E7–E10 hijau dan skenario 2–7 `testing.md` §9.7 lulus di repo sungguhan. Skenario 1 (repo kosong) dijalankan sekali: isi repo benar, tetapi pemeriksaan di tesnya sendiri gagal karena daftar commit GitHub terlambat; tesnya sudah diperbaiki, belum diulang karena butuh repo kosong baru. Menunggu checkpoint pemilik.*
 
 ### M7 — Export, settings, dan polish
 

@@ -12,6 +12,7 @@ import {
   type SchemaIssue,
   type VirtualRootId,
 } from '@/domain/schema'
+import { applyConflictToCanvas, type ConflictChoice, type MergeConflict } from '@/domain/merge'
 import { flattenCanvasText } from '@/domain/search'
 import { serializeCanvasJson } from '@/domain/serialize'
 import {
@@ -24,6 +25,7 @@ import {
   renameNode as domainRenameNode,
   reorderNode as domainReorderNode,
   resolveCanvasFilePath,
+  setNodeField,
   updateNodeMeta as domainUpdateNodeMeta,
   type Changeset,
   type ReorderNodeInput,
@@ -110,6 +112,8 @@ export interface LoadedPageCanvas {
   corrupt: boolean
   corruptErrors?: SchemaIssue[]
   newerSchemaVersion?: number
+  /** Pass it to `savePageCanvas`, see `canvasRevisions`. */
+  revision: number
 }
 
 export interface StorageErrorState {
@@ -125,7 +129,7 @@ export interface PendingUndoDelete {
 }
 
 export type StoreActionErrorReason =
-  TreeOperationErrorReason | 'readonly_tab' | 'storage_error' | 'invalid_path'
+  TreeOperationErrorReason | 'readonly_tab' | 'storage_error' | 'invalid_path' | 'stale_canvas'
 
 /** Result of page asset writes (`T4.8`). */
 export type AssetOperationResult =
@@ -160,6 +164,12 @@ export interface WorkspaceStorageAdapter {
   copyAsset?: (fromNodeId: string, toNodeId: string, path: string) => Promise<boolean>
 }
 
+/** Fetches content that is only on GitHub so far into local storage (`FR-SYNC-02`). */
+export interface RemoteContent {
+  loadCanvas: (nodeId: string) => Promise<void>
+  loadAsset: (nodeId: string, path: string) => Promise<void>
+}
+
 export interface WorkspaceStoreDeps {
   storage: WorkspaceStorageAdapter
   now?: () => string
@@ -177,6 +187,8 @@ export interface WorkspaceStoreState {
   canvasCrossLinks: Record<string, string[]>
   /** Flattened canvas text per node, the source of the search index (`FR-SRC-03`). */
   canvasTexts: Record<string, string>
+  /** Counts how often sync replaced a canvas, so that an open page can take in the new version. */
+  canvasRevisions: Record<string, number>
   /** Node focused on the map; the command palette adds new nodes there. */
   mapFocusId: string
   issues: TreeIssue[]
@@ -189,7 +201,12 @@ export interface WorkspaceStoreState {
   hydrate: () => Promise<void>
   resolvePageTarget: (nodeId: string) => PageTarget | null
   loadPageCanvas: (nodeId: string) => Promise<LoadedPageCanvas>
-  savePageCanvas: (nodeId: string, doc: CanvasJson) => Promise<StoreOperationResult>
+  /** Refuses with `stale_canvas` when `doc` was made from an older `revision`. */
+  savePageCanvas: (
+    nodeId: string,
+    doc: CanvasJson,
+    revision?: number,
+  ) => Promise<StoreOperationResult>
   /** Active asset bytes of a page, `null` when missing (`FR-IMG-04`). Rejects on storage errors. */
   loadPageAsset: (nodeId: string, path: string) => Promise<Blob | null>
   savePageAsset: (nodeId: string, path: string, blob: Blob) => Promise<AssetOperationResult>
@@ -239,6 +256,24 @@ export interface WorkspaceStoreState {
   setReadOnlyTab: (readOnly: boolean) => void
   setLockSupported: (supported: boolean) => void
   takeOverWriterLock: () => Promise<void>
+  setRemoteContent: (remote: RemoteContent | null) => void
+  /** An open page registers its autosave, so that a sync includes the latest edits. */
+  registerPageFlush: (flush: () => Promise<void>) => () => void
+  /**
+   * Runs a storage step that replaces local records (a merge). Writes that already started finish
+   * first, later ones wait and then see the new state. `changedCanvases: null` means nothing to
+   * reload.
+   */
+  applyExternal: <T>(
+    step: () => Promise<{ result: T; changedCanvases: readonly string[] | null }>,
+  ) => Promise<T>
+  /** Rereads canvas texts and cross-links after a background download. */
+  refreshCanvasIndex: () => Promise<void>
+  /** Carries out the user's decision about one conflict (`FR-CNF-02`, `FR-CNF-04`). */
+  applyConflictChoice: (
+    conflict: MergeConflict,
+    choice: ConflictChoice,
+  ) => Promise<StoreOperationResult>
   dispose: () => void
 }
 
@@ -411,6 +446,24 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
   const undoTimeoutMs = deps.undoTimeoutMs ?? UNDO_DELETE_TIMEOUT_MS
   let undoTimer: ReturnType<typeof setTimeout> | null = null
   let pendingRetryOp: (() => Promise<void>) | null = null
+  let remote: RemoteContent | null = null
+  /** Set while `applyExternal` runs. */
+  let gate: Promise<void> | null = null
+  const writesInFlight = new Set<Promise<unknown>>()
+  const pageFlushers = new Set<() => Promise<void>>()
+  const flushPages = async () => {
+    await Promise.all([...pageFlushers].map((flush) => flush()))
+  }
+
+  /** Starts at once (state updates stay synchronous) unless an external step is running. */
+  const write = <T>(operation: () => Promise<T>): Promise<T> => {
+    if (gate) return gate.then(() => write(operation))
+    const running = operation()
+    writesInFlight.add(running)
+    const done = () => writesInFlight.delete(running)
+    running.then(done, done)
+    return running
+  }
 
   const clearUndoTimer = () => {
     if (undoTimer !== null) {
@@ -506,7 +559,58 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
         message: extractErrorMessage(error),
       })
 
-      const executeTreeMutation = async (
+      const loadCanvasIndex = async () => {
+        const canvases = deps.storage.loadActiveCanvases
+          ? await deps.storage.loadActiveCanvases()
+          : []
+        return {
+          crossLinks: buildCanvasCrossLinksMap(canvases),
+          texts: buildCanvasTextsMap(canvases),
+        }
+      }
+
+      /** Rebuilds the in-memory workspace from storage. */
+      const reloadWorkspace = async (now: string, update: (draft: WorkspaceStoreState) => void) => {
+        const built = buildTree(await deps.storage.loadEntries(), { generateId })
+        if (built.changeset.upserts.length > 0 && !get().isReadOnlyTab) {
+          await deps.storage.applyChangeset(built.changeset, { now })
+        }
+        const index = await loadCanvasIndex()
+        set((draft) => {
+          draft.tree = castDraft(built.state)
+          draft.rootHome = castDraft(buildRootHomeState(built.state))
+          draft.canvasCrossLinks = index.crossLinks
+          draft.canvasTexts = index.texts
+          draft.issues = built.issues
+          update(draft as WorkspaceStoreState)
+        })
+      }
+
+      const finalizeDelete = async () => {
+        clearUndoTimer()
+        const pending = get().pendingUndoDelete
+        if (!pending) return
+
+        const performFinalize = async () => {
+          await deps.storage.finalizeSoftDeletes(getNow(), pending.nodeIds)
+          set((draft) => {
+            draft.pendingUndoDelete = null
+          })
+        }
+
+        try {
+          await performFinalize()
+        } catch (error) {
+          pendingRetryOp = performFinalize
+          await recordStorageFailure('storage_finalize_delete_failed', error)
+        }
+      }
+
+      const executeTreeMutation = (
+        runDomain: (tree: TreeState, now: string) => ReturnType<typeof domainCreateNode>,
+      ): Promise<StoreOperationResult> => write(() => mutateTree(runDomain))
+
+      const mutateTree = async (
         runDomain: (tree: TreeState, now: string) => ReturnType<typeof domainCreateNode>,
       ): Promise<StoreOperationResult> => {
         if (get().isReadOnlyTab) {
@@ -560,6 +664,7 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
         rootHome: makeEmptyRootHomeState(),
         canvasCrossLinks: {},
         canvasTexts: {},
+        canvasRevisions: {},
         mapFocusId: VIRTUAL_ROOT_ID,
         issues: [],
         pendingUndoDelete: null,
@@ -574,26 +679,8 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           try {
             // Finalize any soft-deleted subtrees left behind if previous tab closed within 10s window
             await deps.storage.finalizeSoftDeletes(now)
-            const entries = await deps.storage.loadEntries()
-            const built = buildTree(entries, { generateId })
-
-            if (built.changeset.upserts.length > 0 && !get().isReadOnlyTab) {
-              await deps.storage.applyChangeset(built.changeset, { now })
-            }
-
-            const activeCanvases = deps.storage.loadActiveCanvases
-              ? await deps.storage.loadActiveCanvases()
-              : []
-            const canvasCrossLinks = buildCanvasCrossLinksMap(activeCanvases)
-            const canvasTexts = buildCanvasTextsMap(activeCanvases)
-
             pendingRetryOp = null
-            set((draft) => {
-              draft.tree = castDraft(built.state)
-              draft.rootHome = castDraft(buildRootHomeState(built.state))
-              draft.canvasCrossLinks = canvasCrossLinks
-              draft.canvasTexts = canvasTexts
-              draft.issues = built.issues
+            await reloadWorkspace(now, (draft) => {
               draft.pendingUndoDelete = null
               draft.lastUndoResult = null
               draft.hydrated = true
@@ -612,10 +699,18 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
         resolvePageTarget: (nodeId: string) => selectPageTarget(get(), nodeId),
 
         loadPageCanvas: async (nodeId: string): Promise<LoadedPageCanvas> => {
-          const record = await deps.storage.loadCanvas(nodeId)
+          const revision = get().canvasRevisions[nodeId] ?? 0
+          let record = await deps.storage.loadCanvas(nodeId)
+          if (record && !record.loaded && record.deletedAt === 0) {
+            await remote?.loadCanvas(nodeId)
+            record = await deps.storage.loadCanvas(nodeId)
+            // Showing it as empty would invite edits that hide the real content.
+            if (record && !record.loaded) throw new Error('This page is not downloaded yet.')
+          }
           if (!record || record.deletedAt !== 0) {
             return {
               nodeId,
+              revision,
               exists: false,
               doc: createEmptyCanvas(),
               corrupt: false,
@@ -623,6 +718,7 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           }
           return {
             nodeId,
+            revision,
             exists: true,
             doc: record.doc ?? createEmptyCanvas(),
             corrupt: record.corrupt,
@@ -633,110 +729,122 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           }
         },
 
-        savePageCanvas: async (nodeId: string, doc: CanvasJson): Promise<StoreOperationResult> => {
-          if (get().isReadOnlyTab) {
-            return {
-              ok: false,
-              reason: 'readonly_tab',
-              message: 'This tab is read-only because another tab holds write access.',
+        savePageCanvas: (nodeId, doc, revision) =>
+          write(async (): Promise<StoreOperationResult> => {
+            if (get().isReadOnlyTab) {
+              return {
+                ok: false,
+                reason: 'readonly_tab',
+                message: 'This tab is read-only because another tab holds write access.',
+              }
             }
-          }
-          if (get().storageError !== null) {
-            return {
-              ok: false,
-              reason: 'storage_error',
-              message:
-                'Cannot modify workspace while local storage has unsaved changes. Retry saving first.',
+            if (get().storageError !== null) {
+              return {
+                ok: false,
+                reason: 'storage_error',
+                message:
+                  'Cannot modify workspace while local storage has unsaved changes. Retry saving first.',
+              }
             }
-          }
 
-          let canvasFilePath: string
-          if (isVirtualRootId(nodeId)) {
-            const rootHome = get().rootHome
-            if (rootHome.newerSchemaVersion !== undefined) {
+            if (revision !== undefined && revision !== (get().canvasRevisions[nodeId] ?? 0)) {
               return {
                 ok: false,
-                reason: 'newer_schema_node',
-                message: `Cannot edit home canvas (uses newer schema v${rootHome.newerSchemaVersion}).`,
+                reason: 'stale_canvas',
+                message: 'A newer version of this page arrived from GitHub.',
               }
             }
-            if (rootHome.corrupt) {
-              return {
-                ok: false,
-                reason: 'corrupt_node',
-                message: 'Cannot edit corrupt read-only home canvas.',
-              }
-            }
-            canvasFilePath = resolveCanvasFilePath('')
-          } else {
-            const node = get().tree.nodes[nodeId]
-            if (!node) {
-              return {
-                ok: false,
-                reason: 'not_found',
-                message: `Node "${nodeId}" does not exist.`,
-              }
-            }
-            if (node.newerSchemaVersion !== undefined) {
-              return {
-                ok: false,
-                reason: 'newer_schema_node',
-                message: `Cannot edit canvas for read-only node "${node.path}" (schema v${node.newerSchemaVersion}).`,
-              }
-            }
-            if (node.corrupt) {
-              return {
-                ok: false,
-                reason: 'corrupt_node',
-                message: `Cannot edit canvas for corrupt read-only node "${node.path}".`,
-              }
-            }
-            canvasFilePath = resolveCanvasFilePath(node.path)
-          }
 
-          const now = getNow()
-          const serialized = serializeCanvasJson(doc)
-          const changeset: Changeset = {
-            upserts: [{ path: canvasFilePath, content: serialized }],
-            moves: [],
-            deletes: [],
-          }
-
-          const extractedTargets = extractKnovitesLinkTargetsFromCanvas(doc)
-          const text = flattenCanvasText(doc)
-          set((draft) => {
+            let canvasFilePath: string
             if (isVirtualRootId(nodeId)) {
-              draft.tree.rootHasCanvas = true
-              draft.rootHome.hasCanvas = true
-            } else if (draft.tree.nodes[nodeId]) {
-              draft.tree.nodes[nodeId]!.hasCanvas = true
-            }
-            if (extractedTargets.length > 0) {
-              draft.canvasCrossLinks[nodeId] = extractedTargets
+              const rootHome = get().rootHome
+              if (rootHome.newerSchemaVersion !== undefined) {
+                return {
+                  ok: false,
+                  reason: 'newer_schema_node',
+                  message: `Cannot edit home canvas (uses newer schema v${rootHome.newerSchemaVersion}).`,
+                }
+              }
+              if (rootHome.corrupt) {
+                return {
+                  ok: false,
+                  reason: 'corrupt_node',
+                  message: 'Cannot edit corrupt read-only home canvas.',
+                }
+              }
+              canvasFilePath = resolveCanvasFilePath('')
             } else {
-              delete draft.canvasCrossLinks[nodeId]
+              const node = get().tree.nodes[nodeId]
+              if (!node) {
+                return {
+                  ok: false,
+                  reason: 'not_found',
+                  message: `Node "${nodeId}" does not exist.`,
+                }
+              }
+              if (node.newerSchemaVersion !== undefined) {
+                return {
+                  ok: false,
+                  reason: 'newer_schema_node',
+                  message: `Cannot edit canvas for read-only node "${node.path}" (schema v${node.newerSchemaVersion}).`,
+                }
+              }
+              if (node.corrupt) {
+                return {
+                  ok: false,
+                  reason: 'corrupt_node',
+                  message: `Cannot edit canvas for corrupt read-only node "${node.path}".`,
+                }
+              }
+              canvasFilePath = resolveCanvasFilePath(node.path)
             }
-            if (text.length > 0) draft.canvasTexts[nodeId] = text
-            else delete draft.canvasTexts[nodeId]
-          })
 
-          try {
-            await deps.storage.applyChangeset(changeset, { now })
-          } catch (error) {
-            pendingRetryOp = async () => {
+            const now = getNow()
+            const serialized = serializeCanvasJson(doc)
+            const changeset: Changeset = {
+              upserts: [{ path: canvasFilePath, content: serialized }],
+              moves: [],
+              deletes: [],
+            }
+
+            const extractedTargets = extractKnovitesLinkTargetsFromCanvas(doc)
+            const text = flattenCanvasText(doc)
+            set((draft) => {
+              if (isVirtualRootId(nodeId)) {
+                draft.tree.rootHasCanvas = true
+                draft.rootHome.hasCanvas = true
+              } else if (draft.tree.nodes[nodeId]) {
+                draft.tree.nodes[nodeId]!.hasCanvas = true
+              }
+              if (extractedTargets.length > 0) {
+                draft.canvasCrossLinks[nodeId] = extractedTargets
+              } else {
+                delete draft.canvasCrossLinks[nodeId]
+              }
+              if (text.length > 0) draft.canvasTexts[nodeId] = text
+              else delete draft.canvasTexts[nodeId]
+            })
+
+            try {
               await deps.storage.applyChangeset(changeset, { now })
+            } catch (error) {
+              pendingRetryOp = async () => {
+                await deps.storage.applyChangeset(changeset, { now })
+              }
+              await recordStorageFailure('storage_write_failed', error)
             }
-            await recordStorageFailure('storage_write_failed', error)
-          }
 
-          return {
-            ok: true,
-            nodeId,
-          }
-        },
+            return {
+              ok: true,
+              nodeId,
+            }
+          }),
 
         loadPageAsset: async (nodeId: string, path: string): Promise<Blob | null> => {
           if (!deps.storage.loadAsset || !ASSET_PATH_REGEX.test(path)) return null
+          const local = await deps.storage.loadAsset(nodeId, path)
+          if (local || !remote) return local
+          await remote.loadAsset(nodeId, path)
           return deps.storage.loadAsset(nodeId, path)
         },
 
@@ -757,6 +865,7 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           if (blocked) return blocked
           let copied: boolean
           try {
+            await get().loadPageAsset(fromNodeId, path)
             copied = await deps.storage.copyAsset!(fromNodeId, toNodeId, path)
           } catch (error) {
             return assetStorageFailure(error)
@@ -861,27 +970,17 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           })
         },
 
-        deleteNode: async (nodeId: string): Promise<StoreOperationResult> => {
-          const rootBlocked = guardNotVirtualRoot(nodeId, 'delete')
-          if (rootBlocked) return rootBlocked
-          if (get().isReadOnlyTab) {
-            return {
-              ok: false,
-              reason: 'readonly_tab',
-              message: 'This tab is read-only because another tab holds write access.',
+        deleteNode: (nodeId: string) =>
+          write(async (): Promise<StoreOperationResult> => {
+            const rootBlocked = guardNotVirtualRoot(nodeId, 'delete')
+            if (rootBlocked) return rootBlocked
+            if (get().isReadOnlyTab) {
+              return {
+                ok: false,
+                reason: 'readonly_tab',
+                message: 'This tab is read-only because another tab holds write access.',
+              }
             }
-          }
-          if (get().storageError !== null) {
-            return {
-              ok: false,
-              reason: 'storage_error',
-              message:
-                'Cannot modify workspace while local storage has unsaved changes. Retry saving first.',
-            }
-          }
-
-          if (get().pendingUndoDelete !== null) {
-            await get().finalizePendingDelete()
             if (get().storageError !== null) {
               return {
                 ok: false,
@@ -890,96 +989,96 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
                   'Cannot modify workspace while local storage has unsaved changes. Retry saving first.',
               }
             }
-          }
 
-          const currentTree = get().tree
-          const targetNode = currentTree.nodes[nodeId]
-          const subtreeIds = targetNode ? collectSubtreeIds(currentTree, nodeId) : []
-          const result = domainDeleteNode(currentTree, { nodeId })
-          if (!result.ok) {
-            return {
-              ok: false,
-              reason: result.reason,
-              message: result.message,
+            if (get().pendingUndoDelete !== null) {
+              await finalizeDelete()
+              if (get().storageError !== null) {
+                return {
+                  ok: false,
+                  reason: 'storage_error',
+                  message:
+                    'Cannot modify workspace while local storage has unsaved changes. Retry saving first.',
+                }
+              }
             }
-          }
 
-          const now = getNow()
-          const title = targetNode?.meta.title ?? ''
-
-          clearUndoTimer()
-          set((draft) => {
-            draft.tree = castDraft(result.state)
-            for (const deletedId of subtreeIds) {
-              delete draft.canvasCrossLinks[deletedId]
-              delete draft.canvasTexts[deletedId]
+            const currentTree = get().tree
+            const targetNode = currentTree.nodes[nodeId]
+            const subtreeIds = targetNode ? collectSubtreeIds(currentTree, nodeId) : []
+            const result = domainDeleteNode(currentTree, { nodeId })
+            if (!result.ok) {
+              return {
+                ok: false,
+                reason: result.reason,
+                message: result.message,
+              }
             }
-            draft.pendingUndoDelete = {
-              rootNodeId: nodeId,
-              title,
-              nodeIds: subtreeIds,
-              deletedAt: now,
-            }
-          })
 
-          try {
-            await deps.storage.softDeleteSubtree(subtreeIds, now)
-            startUndoTimer()
-          } catch (error) {
-            pendingRetryOp = async () => {
+            const now = getNow()
+            const title = targetNode?.meta.title ?? ''
+
+            clearUndoTimer()
+            set((draft) => {
+              draft.tree = castDraft(result.state)
+              for (const deletedId of subtreeIds) {
+                delete draft.canvasCrossLinks[deletedId]
+                delete draft.canvasTexts[deletedId]
+              }
+              draft.pendingUndoDelete = {
+                rootNodeId: nodeId,
+                title,
+                nodeIds: subtreeIds,
+                deletedAt: now,
+              }
+            })
+
+            try {
               await deps.storage.softDeleteSubtree(subtreeIds, now)
               startUndoTimer()
+            } catch (error) {
+              pendingRetryOp = async () => {
+                await deps.storage.softDeleteSubtree(subtreeIds, now)
+                startUndoTimer()
+              }
+              await recordStorageFailure('storage_soft_delete_failed', error)
             }
-            await recordStorageFailure('storage_soft_delete_failed', error)
-          }
 
-          return {
-            ok: true,
-            nodeId,
-          }
-        },
-
-        undoDelete: async () => {
-          if (get().isReadOnlyTab || get().storageError !== null) {
-            return false
-          }
-          const pending = get().pendingUndoDelete
-          if (!pending) return false
-
-          clearUndoTimer()
-          const performRestore = async () => {
-            const now = getNow()
-            const restoreResult = await deps.storage.restoreSoftDeletedSubtree(pending.nodeIds, now)
-            const entries = await deps.storage.loadEntries()
-            const built = buildTree(entries, { generateId })
-            if (built.changeset.upserts.length > 0) {
-              await deps.storage.applyChangeset(built.changeset, { now })
+            return {
+              ok: true,
+              nodeId,
             }
-            const activeCanvases = deps.storage.loadActiveCanvases
-              ? await deps.storage.loadActiveCanvases()
-              : []
-            const canvasCrossLinks = buildCanvasCrossLinksMap(activeCanvases)
-            const canvasTexts = buildCanvasTextsMap(activeCanvases)
-            set((draft) => {
-              draft.tree = castDraft(built.state)
-              draft.rootHome = castDraft(buildRootHomeState(built.state))
-              draft.canvasCrossLinks = canvasCrossLinks
-              draft.canvasTexts = canvasTexts
-              draft.issues = built.issues
-              draft.pendingUndoDelete = null
-              draft.lastUndoResult = restoreResult
-            })
-          }
+          }),
 
-          try {
-            await performRestore()
-            return true
-          } catch (error) {
-            pendingRetryOp = performRestore
-            await recordStorageFailure('storage_undo_failed', error)
-            return false
-          }
-        },
+        undoDelete: () =>
+          write(async () => {
+            if (get().isReadOnlyTab || get().storageError !== null) {
+              return false
+            }
+            const pending = get().pendingUndoDelete
+            if (!pending) return false
+
+            clearUndoTimer()
+            const performRestore = async () => {
+              const now = getNow()
+              const restoreResult = await deps.storage.restoreSoftDeletedSubtree(
+                pending.nodeIds,
+                now,
+              )
+              await reloadWorkspace(now, (draft) => {
+                draft.pendingUndoDelete = null
+                draft.lastUndoResult = restoreResult
+              })
+            }
+
+            try {
+              await performRestore()
+              return true
+            } catch (error) {
+              pendingRetryOp = performRestore
+              await recordStorageFailure('storage_undo_failed', error)
+              return false
+            }
+          }),
 
         clearLastUndoResult: () => {
           set((draft) => {
@@ -987,25 +1086,7 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           })
         },
 
-        finalizePendingDelete: async () => {
-          clearUndoTimer()
-          const pending = get().pendingUndoDelete
-          if (!pending) return
-
-          const performFinalize = async () => {
-            await deps.storage.finalizeSoftDeletes(getNow(), pending.nodeIds)
-            set((draft) => {
-              draft.pendingUndoDelete = null
-            })
-          }
-
-          try {
-            await performFinalize()
-          } catch (error) {
-            pendingRetryOp = performFinalize
-            await recordStorageFailure('storage_finalize_delete_failed', error)
-          }
-        },
+        finalizePendingDelete: () => write(finalizeDelete),
 
         retrySave: async () => {
           if (get().isReadOnlyTab) {
@@ -1054,6 +1135,84 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
               draft.isReadOnlyTab = false
             })
           }
+        },
+
+        registerPageFlush: (flush) => {
+          pageFlushers.add(flush)
+          return () => pageFlushers.delete(flush)
+        },
+
+        setRemoteContent: (next) => {
+          remote = next
+        },
+
+        applyExternal: async (step) => {
+          await flushPages()
+          while (gate) await gate
+          let open = () => {}
+          gate = new Promise<void>((resolve) => {
+            open = () => {
+              gate = null
+              resolve()
+            }
+          })
+          try {
+            await Promise.allSettled([...writesInFlight])
+            if (get().storageError !== null) throw new Error('Local storage has unsaved changes.')
+            const { result, changedCanvases } = await step()
+            if (changedCanvases !== null) {
+              await reloadWorkspace(getNow(), (draft) => {
+                for (const id of changedCanvases) {
+                  draft.canvasRevisions[id] = (draft.canvasRevisions[id] ?? 0) + 1
+                }
+              })
+            }
+            return result
+          } finally {
+            open()
+          }
+        },
+
+        refreshCanvasIndex: async () => {
+          const index = await loadCanvasIndex()
+          set((draft) => {
+            draft.canvasCrossLinks = index.crossLinks
+            draft.canvasTexts = index.texts
+          })
+        },
+
+        applyConflictChoice: async (conflict, choice) => {
+          const { nodeId } = conflict
+          const kept: StoreOperationResult = { ok: true, nodeId }
+          if (conflict.kind === 'deleted-here') {
+            return choice === 'mine' ? get().deleteNode(nodeId) : kept
+          }
+          if (choice === 'mine') return kept
+          if (conflict.kind === 'location') {
+            return get().moveNode({ nodeId, newParentId: conflict.theirs.parentId })
+          }
+          if (conflict.kind === 'field') {
+            const { field, theirs } = conflict
+            return executeTreeMutation((tree, now) =>
+              setNodeField(tree, { nodeId, field, value: theirs, now }),
+            )
+          }
+          await flushPages()
+          const page = await get().loadPageCanvas(nodeId)
+          const doc = applyConflictToCanvas(
+            page.doc,
+            conflict,
+            choice,
+            getNow(),
+            () => `e_${generateId().slice(-8).toLowerCase()}`,
+          )
+          const saved = await get().savePageCanvas(nodeId, doc, page.revision)
+          if (saved.ok) {
+            set((draft) => {
+              draft.canvasRevisions[nodeId] = page.revision + 1
+            })
+          }
+          return saved
         },
 
         dispose: () => {

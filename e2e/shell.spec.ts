@@ -42,7 +42,7 @@ test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
     await captureStableScreenshot(page, 'e2e/screenshots/map-dark.png')
 
     // Navigate to Node page (dark)
-    await page.getByRole('link', { name: 'Open sample node' }).click()
+    await page.getByRole('link', { name: 'Sample Node' }).click()
     await expect(page).toHaveURL(/#\/n\/demo-ret2win$/)
     await expect(page.getByRole('heading', { name: 'Node: demo-ret2win' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Sample Node' })).toHaveAttribute(

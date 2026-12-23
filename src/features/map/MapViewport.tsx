@@ -10,7 +10,7 @@ import type { TreeState } from '@/domain/tree'
 import { MapCrossLinks } from '@/features/map/MapCrossLinks'
 import { MapEdges, type EdgeDomRefs } from '@/features/map/MapEdges'
 import { MapNodePill } from '@/features/map/MapNodePill'
-import { MapSvgView } from '@/features/map/MapSvgView'
+import { MapSvgView, type MapWelcome } from '@/features/map/MapSvgView'
 import { computeMapBoundingBox } from '@/features/map/map-bounds'
 import type { CameraHudInsets, CameraTransform } from '@/features/map/map-camera'
 import {
@@ -49,6 +49,7 @@ export interface MapViewportProps {
   readonly onOpenNode?: (nodeId: string) => void
   readonly onReparentNode?: (nodeId: string, newParentId: string | null) => void | Promise<void>
   readonly onCreateFirstNode?: () => void
+  readonly welcome?: MapWelcome
   readonly onScaleTierChange?: (scale: number, tier: ZoomTier) => void
   readonly onFrameSample?: (dtMs: number) => void
   readonly onCameraChange?: (
@@ -78,6 +79,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(funct
     onOpenNode,
     onReparentNode,
     onCreateFirstNode,
+    welcome,
     onScaleTierChange,
     onFrameSample,
     onCameraChange,
@@ -156,6 +158,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(funct
         theme={theme}
         measureText={measureText}
         onCreateFirstNode={onCreateFirstNode}
+        {...(welcome ? { welcome } : {})}
       />
     )
   }

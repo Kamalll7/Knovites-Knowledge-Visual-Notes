@@ -1105,6 +1105,7 @@ describe('app/store (Zustand + immer + IndexedDB persistence) [T2.2]', () => {
       const lazyLoaded = await store1.getState().loadPageCanvas(VIRTUAL_ROOT_ID)
       expect(lazyLoaded).toEqual({
         nodeId: VIRTUAL_ROOT_ID,
+        revision: 0,
         exists: false,
         doc: createEmptyCanvas(),
         corrupt: false,

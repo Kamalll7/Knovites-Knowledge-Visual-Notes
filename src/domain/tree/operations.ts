@@ -11,6 +11,7 @@ import {
   type NodeStatus,
   type NodeType,
   type SchemaIssue,
+  parseNodeJson,
 } from '@/domain/schema'
 import { serializeCanvasJson, serializeNodeJson } from '@/domain/serialize'
 import { compareLexicographical, compareSiblings, generateOrderBetween } from '@/domain/tree/order'
@@ -43,6 +44,7 @@ import {
   type TreeOperationErrorReason,
   type TreeOperationResult,
   type TreeState,
+  type SetNodeFieldInput,
   type UpdateNodeMetaInput,
 } from '@/domain/tree/types'
 
@@ -549,7 +551,7 @@ export function buildTree(
   // Pass 2: assign deterministic read-only IDs for corrupt / newer-schema nodes
   for (const item of acceptedByPath.values()) {
     if (!item.corrupt) continue
-    let nodeId = `__corrupt__:${item.path}`
+    let nodeId = item.entry.knownId ?? `__corrupt__:${item.path}`
     while (usedIds.has(nodeId) || nodeId in nodes) {
       nodeId = `${nodeId}_dup`
     }
@@ -1083,6 +1085,10 @@ export function reorderNode(state: TreeState, input: ReorderNodeInput): TreeOper
   const prevOrder = prevId ? state.nodes[prevId]!.meta.order : null
   const nextOrder = nextId ? state.nodes[nextId]!.meta.order : null
   if (prevOrder !== null && nextOrder !== null && prevOrder >= nextOrder) {
+    const sequence = [...withoutSelf]
+    sequence.splice(clampedIndex, 0, input.nodeId)
+    const renumbered = renumberSiblings(state, sequence, input.now)
+    if (renumbered) return { ok: true, nodeId: input.nodeId, ...renumbered }
     return fail(
       state,
       'order_collision',
@@ -1102,41 +1108,72 @@ export function reorderNode(state: TreeState, input: ReorderNodeInput): TreeOper
     )
   }
 
-  const updatedMeta: NodeJson = {
-    ...target.meta,
-    order: newOrder,
-    updatedAt: input.now,
-  }
+  const meta = { ...target.meta, order: newOrder, updatedAt: input.now }
+  return { ok: true, nodeId: input.nodeId, ...replaceMetas(state, target.parentId, [meta]) }
+}
 
+/** Stores new metadata for some children of one parent and sorts them again. */
+function replaceMetas(
+  state: TreeState,
+  parentId: string | null,
+  metas: readonly NodeJson[],
+): { state: TreeState; changeset: Changeset } {
   const { nodes, rootIds } = cloneStateWithNodes(state)
-  nodes[input.nodeId] = {
-    ...target,
-    meta: updatedMeta,
+  for (const meta of metas) nodes[meta.id] = { ...nodes[meta.id]!, meta }
+  if (parentId !== null) {
+    const parent = nodes[parentId]!
+    nodes[parentId] = { ...parent, childrenIds: sortSiblingIds(nodes, parent.childrenIds) }
   }
-
-  let nextRootIds = rootIds
-  if (target.parentId === null) {
-    nextRootIds = sortSiblingIds(nodes, rootIds)
-  } else {
-    const parent = nodes[target.parentId]!
-    nodes[target.parentId] = {
-      ...parent,
-      childrenIds: sortSiblingIds(nodes, parent.childrenIds),
-    }
-  }
-
   return {
-    ok: true,
-    nodeId: input.nodeId,
-    state: preserveRootFields(state, nodes, nextRootIds),
+    state: preserveRootFields(
+      state,
+      nodes,
+      parentId === null ? sortSiblingIds(nodes, rootIds) : rootIds,
+    ),
     changeset: {
-      upserts: [
-        { path: resolveNodeFilePath(target.path), content: serializeNodeJson(updatedMeta) },
-      ],
+      upserts: metas.map((meta) => ({
+        path: resolveNodeFilePath(nodes[meta.id]!.path),
+        content: serializeNodeJson(meta),
+      })),
       moves: [],
       deletes: [],
     },
   }
+}
+
+/**
+ * Gives new keys to siblings when two devices created the same one (`docs/plan.md` M6). Only files
+ * whose key really changes are written. `null` when a read-only sibling would have to change.
+ */
+function renumberSiblings(state: TreeState, sequence: readonly string[], now: string) {
+  const metas: NodeJson[] = []
+  let previous: string | null = null
+  for (const id of sequence) {
+    const node: TreeNode = state.nodes[id]!
+    if (previous !== null && node.meta.order <= previous) {
+      if (node.corrupt || node.newerSchemaVersion !== undefined) return null
+      const order = generateOrderBetween(previous, null)
+      metas.push({ ...node.meta, order, updatedAt: now })
+      previous = order
+    } else previous = node.meta.order
+  }
+  return replaceMetas(state, state.nodes[sequence[0]!]!.parentId, metas)
+}
+
+/** Takes one field from another version of the same node (`FR-CNF-02`); the folder name stays. */
+export function setNodeField(state: TreeState, input: SetNodeFieldInput): TreeOperationResult {
+  const node = state.nodes[input.nodeId]
+  if (!node) return fail(state, 'not_found', `Node "${input.nodeId}" does not exist.`)
+  if (node.corrupt || node.newerSchemaVersion !== undefined) {
+    return failReadOnlyNode(state, 'update', node, node)
+  }
+  const parsed = parseNodeJson({
+    ...node.meta,
+    [input.field]: input.value,
+    updatedAt: input.now,
+  })
+  if (parsed.status !== 'ok') return fail(state, 'invalid_meta', `Invalid "${input.field}" value.`)
+  return { ok: true, nodeId: node.id, ...replaceMetas(state, node.parentId, [parsed.data]) }
 }
 
 export function deleteNode(state: TreeState, input: DeleteNodeInput): TreeOperationResult {

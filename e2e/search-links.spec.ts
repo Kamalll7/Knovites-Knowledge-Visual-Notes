@@ -111,7 +111,7 @@ test('palette commands, keyboard use, and focus [T5.2, FR-SRC-02]', async ({ pag
     'New node',
     'Go to map',
     'Toggle layout',
-    'Sync nowNot available yet',
+    'Sync nowGitHub is not connected',
     'Open settings',
     'Toggle theme',
     'Export zipNot available yet',

@@ -584,6 +584,23 @@ describe('domain/tree [T1.3]', () => {
       assertTreeInvariants(validMoveToFront.state)
     })
 
+    it('gives new keys when two devices created siblings with the same order [T6.10]', () => {
+      const [idA, idB, idC, idD] = [makeUlid(1), makeUlid(2), makeUlid(3), makeUlid(4)]
+      const { state } = buildTree([
+        { path: 'a', node: makeNodeMeta(idA, 'A', 'a0'), hasCanvas: false },
+        { path: 'b', node: makeNodeMeta(idB, 'B', 'a1'), hasCanvas: false },
+        { path: 'c', node: makeNodeMeta(idC, 'C', 'a1'), hasCanvas: false },
+        { path: 'd', node: makeNodeMeta(idD, 'D', 'a2'), hasCanvas: false },
+      ])
+      const now = '2026-12-22T12:00:00Z'
+      const moved = reorderNode(state, { nodeId: idD, targetIndex: 2, now })
+      expect(moved.ok).toBe(true)
+      expect(moved.state.rootIds).toEqual([idA, idB, idD, idC])
+      // A and B keep their keys, so their files are not rewritten.
+      expect(moved.changeset.upserts.map((u) => u.path)).toEqual(['c/node.json'])
+      assertTreeInvariants(moved.state)
+    })
+
     it('lexicographical ordering wrapper never throws on pathological bounds', () => {
       const k1 = generateOrderBetween(null, '001')
       expect(k1 < '001').toBe(true)

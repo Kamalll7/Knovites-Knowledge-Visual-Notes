@@ -19,9 +19,9 @@ Agent tidak bisa menilai hasil hanya dari membaca kode, jadi setiap perilaku pen
 - **Sync planner:** changeset dari record dirty; hitung SHA blob cocok dengan vektor uji Git yang diketahui.
 - **Pencarian:** flatten teks dari JSON TipTap; boost dan fuzzy.
 
-### 9.3 Fake GitHub (msw)
+### 9.3 Fake GitHub
 
-Dibangun di `src/testing/fake-github` dan dipakai tes integrasi serta e2e. Berupa penyimpanan in-memory berperilaku seperti Git: blob, tree, commit, ref dengan SHA benar. Endpoint: get repo, get ref, update ref (menolak non-fast-forward), get dan create commit, get tree (rekursif, dengan opsi `truncated`), get dan create tree (mendukung `base_tree` dan `sha: null`), get dan create blob, put contents (inisialisasi repo kosong), list commits per path.
+Dibangun di `src/testing/fake-github` tanpa dependency (bukan msw, lihat `open-questions.md` 2026-12-22 M6) dan dipakai tes integrasi (lewat `fetch`) serta e2e (lewat `page.route`). Berupa penyimpanan in-memory berperilaku seperti Git: blob, tree, commit, ref dengan SHA benar. Endpoint: get repo, get ref, update ref (menolak non-fast-forward), get dan create commit, get tree (rekursif, dengan opsi `truncated`), get dan create tree (mendukung `base_tree` dan `sha: null`), get dan create blob, put contents (inisialisasi repo kosong), list commits per path.
 
 Perilaku fake harus **disesuaikan dengan temuan spike S1** (`plan.md`), bukan dengan asumsi. Jika spike menunjukkan perilaku API yang berbeda, fake diperbarui mengikutinya.
 
@@ -61,3 +61,12 @@ Dijalankan di akhir M6 dan M8 memakai repo privat sementara dan fine-grained tok
 4. Edit `node.json` manual di GitHub dengan JSON rusak: node ditandai corrupt dan tidak ditimpa.
 5. Repo dengan lebih dari 200 node: initial pull selesai tanpa kena rate limit.
 6. Putus jaringan di tengah push: tidak ada commit setengah jadi, push berikutnya pulih.
+
+Keenam skenario, ditambah dua browser yang push bersamaan, diotomatiskan di `e2e/real-github.qa.ts` (tidak ikut CI). Repo harus privat dan namanya berakhiran `-test`. Token hanya dibaca dari environment, dan trace dimatikan karena bisa memuat token:
+
+```
+pnpm build
+KNOVITES_QA_REPO=pemilik/nama-test KNOVITES_QA_TOKEN=... pnpm exec playwright test -c playwright.real.config.ts
+```
+
+Skenario 1 hanya berjalan pada repo yang masih kosong, jadi jalankan lebih dulu dengan `-g "1. an empty"`. Skenario lain membuat branch `qa-...` sendiri di repo uji.

@@ -1,13 +1,16 @@
-import { CloudOff, Compass, FileText, Moon, Search, Settings, Sun } from 'lucide-react'
+import { Compass, FileText, Moon, Search, Settings, Sun } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useSearchDialog } from '@/app/search/useSearchDialog'
+import { useSync } from '@/app/sync/sync-context'
+import { useSyncUi } from '@/app/sync/sync-ui-context'
 import { StorageStatusBanner } from '@/app/StorageStatusBanner'
 import { UNDO_DELETE_TIMEOUT_MS } from '@/app/store'
 import { useTheme } from '@/app/theme-context'
 import { useToast } from '@/app/toast-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
 import { CommandPalette } from '@/features/search/CommandPalette'
+import { SyncIndicator } from '@/features/sync-status/SyncIndicator'
 import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
 import { cn } from '@/ui/lib/utils'
@@ -30,6 +33,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const undoDelete = useWorkspaceStore((state) => state.undoDelete)
   const clearLastUndoResult = useWorkspaceStore((state) => state.clearLastUndoResult)
   const search = useSearchDialog()
+  const syncUi = useSyncUi()
+  const connected = useSync((state) => state.connection !== null)
   const activeUndoToastIdRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -140,13 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {SEARCH_KEYS}
               </kbd>
             </Button>
-            <span
-              title={en.sync.localOnlyHint}
-              className="hidden items-center gap-1.5 rounded-sm border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground sm:inline-flex"
-            >
-              <CloudOff className="size-3.5" aria-hidden="true" />
-              <span>{en.sync.localOnly}</span>
-            </span>
+            <SyncIndicator onClick={connected ? syncUi.openPanel : syncUi.openConnect} />
 
             <Button
               type="button"
