@@ -104,6 +104,8 @@ export function MapEdges({ edges, nodeColors, fallbackStroke, edgeRefs }: MapEdg
                 stroke={strokeColor}
                 strokeWidth={edge.strokeWidth + EDGE_STROKE.haloExtraWidthPx}
                 strokeLinecap="round"
+                pathLength={1}
+                className="map-path-draw"
                 opacity={EDGE_OPACITY.halo}
                 data-testid="map-edge-focus-halo"
               />

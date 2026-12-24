@@ -936,14 +936,14 @@ function CanvasWorkspaceInner({
           data-selected-count={selectedList.length}
           data-editing-id={activeEditingId ?? undefined}
           data-importing={importing}
-          className="relative flex min-h-[460px] flex-1 flex-col bg-background"
+          className="relative flex min-h-0 flex-1 flex-col bg-background"
         >
           {!readOnly && !isEmpty ? (
             <div
               role="toolbar"
               aria-label={en.canvas.tools.label}
               data-testid="canvas-toolbar"
-              className="absolute top-3 left-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-1 shadow-sm backdrop-blur-sm"
+              className="absolute top-3 left-3 z-20 flex items-center gap-0.5 rounded-md border border-border bg-card p-1"
             >
               {(
                 [
@@ -962,7 +962,7 @@ function CanvasWorkspaceInner({
                   aria-pressed={tool === id}
                   title={label}
                   onClick={() => setTool(id)}
-                  className={cn(tool === id && 'bg-primary/15 text-primary hover:bg-primary/20')}
+                  className={cn(tool === id && 'bg-(--marker) hover:bg-(--marker)')}
                 >
                   <Icon aria-hidden="true" />
                 </Button>
@@ -983,13 +983,12 @@ function CanvasWorkspaceInner({
               <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-border" />
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 data-testid="canvas-add-text"
                 onClick={handleAddTextBox}
-                className="h-7 gap-1.5 px-2.5 text-xs"
               >
-                <Plus className="size-3.5" aria-hidden="true" />
+                <Plus aria-hidden="true" />
                 <span>{en.canvas.addText}</span>
               </Button>
             </div>
@@ -1012,7 +1011,7 @@ function CanvasWorkspaceInner({
 
           <div
             className={cn(
-              'relative h-full min-h-[460px] w-full flex-1',
+              'relative h-full min-h-0 w-full flex-1',
               tool === 'text' && 'knovites-canvas-tool-text',
             )}
             ref={dropTargetRef}
@@ -1126,12 +1125,9 @@ function CanvasWorkspaceInner({
               data-testid="canvas-empty-overlay"
               className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6"
             >
-              <div className="pointer-events-auto max-w-sm rounded-xl border border-dashed border-border bg-card/90 p-6 text-center shadow-sm backdrop-blur-sm">
-                <Type className="mx-auto size-7 text-primary" aria-hidden="true" />
-                <h2 className="mt-2.5 text-sm font-semibold text-foreground">
-                  {en.canvas.emptyTitle}
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
+              <div className="pointer-events-auto max-w-sm bg-background p-4 text-center">
+                <h2 className="text-xl font-bold text-foreground">{en.canvas.emptyTitle}</h2>
+                <p className="mt-1.5 text-sm text-muted-foreground">
                   {isHome ? en.canvas.homeEmptyBody : en.canvas.emptyBody}
                 </p>
                 {!readOnly ? (

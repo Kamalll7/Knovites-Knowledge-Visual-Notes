@@ -55,6 +55,15 @@ async function measureOverlapArea(page: Page, selA: string, selB: string): Promi
   )
 }
 
+/** The minimap hides while the whole map is in view. */
+async function zoomUntilMinimapShows(page: Page): Promise<void> {
+  await expect(async () => {
+    await page.getByTestId('map-zoom-in').click()
+    await waitForStableUi(page)
+    await expect(page.getByTestId('map-minimap')).toBeVisible({ timeout: 300 })
+  }).toPass()
+}
+
 test.describe('Map Minimap (FR-MAP-13) & Accessible Outline View (FR-MAP-14) [T3.9a]', () => {
   test('verifies minimap non-overlap, click jump preserving zoom, outline keyboard CRUD sync, reload persistence, and captures 4 theme screenshots', async ({
     page,
@@ -121,8 +130,10 @@ test.describe('Map Minimap (FR-MAP-13) & Accessible Outline View (FR-MAP-14) [T3
     await page.getByTestId('add-child-type-select').selectOption('category')
     await page.getByTestId('add-child-submit').click()
 
-    // 2. Minimap checks: zero <filter>, bottom-right placement, 0 overlap vs toolbar, HUD, and live Undo toast
-    await expect(page.getByTestId('map-minimap')).toBeVisible()
+    // 2. Minimap checks: hidden while the whole map is in view, zero <filter>, bottom-right placement, 0 overlap vs toolbar, HUD, and live Undo toast
+    await page.getByTestId('map-fit').click()
+    await expect(page.getByTestId('map-minimap')).toBeHidden()
+    await zoomUntilMinimapShows(page)
     await expect(page.getByTestId('map-minimap-svg')).toBeVisible()
     const filterCount = await page.evaluate(
       () =>
@@ -183,12 +194,11 @@ test.describe('Map Minimap (FR-MAP-13) & Accessible Outline View (FR-MAP-14) [T3
     await expect(undoButton).toBeHidden()
     await expect(page.locator('[data-testid="map-node"]', { hasText: 'Crypto' })).toBeVisible()
 
-    // 3. Zoom in twice so viewport rect is noticeably smaller than full map, then click minimap to jump camera
+    // 3. Zoom in until the minimap shows, then click it to jump the camera
     await page.getByTestId('map-breadcrumb-item').first().click()
     await page.getByTestId('map-fit').click()
-    await page.getByTestId('map-zoom-in').click()
-    await page.getByTestId('map-zoom-in').click()
     await waitForStableUi(page)
+    await zoomUntilMinimapShows(page)
 
     const beforeCam = await readCameraTransform(page)
     expect(beforeCam.k).toBeGreaterThan(1)

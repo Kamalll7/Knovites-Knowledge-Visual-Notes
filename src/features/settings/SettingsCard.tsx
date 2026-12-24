@@ -19,16 +19,18 @@ export function SettingsCard({
     <section
       {...props}
       aria-labelledby={id}
-      className={cn(
-        'rounded-lg border bg-card p-5 shadow-sm',
-        danger ? 'border-destructive/40' : 'border-border',
-      )}
+      className="grid gap-x-10 gap-y-3 border-t border-border py-7 md:grid-cols-[17rem_1fr]"
     >
-      <h2 id={id} className="text-base font-medium text-foreground">
-        {title}
-      </h2>
-      <p className="mt-1 text-sm break-words text-muted-foreground">{description}</p>
-      {children}
+      <div>
+        <h2
+          id={id}
+          className={cn('text-base font-semibold', danger ? 'text-destructive' : 'text-foreground')}
+        >
+          {title}
+        </h2>
+        <p className="mt-1 text-sm break-words text-muted-foreground">{description}</p>
+      </div>
+      <div className="min-w-0 empty:hidden *:first:mt-0">{children}</div>
     </section>
   )
 }

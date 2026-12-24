@@ -37,7 +37,7 @@ const DevMapRoute = import.meta.env.DEV ? lazy(() => import('@/app/DevMapRoute')
 
 function NotFoundPlaceholder() {
   return (
-    <section className="mx-auto my-12 max-w-md rounded-lg border border-border bg-card p-6 text-center shadow-sm">
+    <section className="mx-auto my-12 max-w-md rounded-lg border border-border bg-card p-6 text-center">
       <h1 className="text-lg font-semibold text-foreground">{en.notFound.title}</h1>
       <p className="mt-1.5 text-sm text-muted-foreground">{en.notFound.description}</p>
       <Button asChild size="sm" className="mt-4">

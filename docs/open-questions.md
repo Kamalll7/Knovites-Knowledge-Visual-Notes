@@ -75,6 +75,17 @@ Format entri:
 - Perlu keputusan pemilik: ya/tidak
 ```
 
+### 2026-12-24 — Perombakan visual
+
+Permintaan pemilik. Detail ada di `spec-ui-nfr.md` §8.1, `spec-map.md` (catatan implementasi), dan ADR 0010.
+
+1. **Font UI diganti (disetujui pemilik 2026-12-24).** PRD §3 dan §8.1 menyebut Inter. UI dan label peta sekarang memakai Atkinson Hyperlegible Next; catatan tetap memakai Inter. Cara kembali ke Inter ada di ADR 0010.
+2. **Bug: label peta memakai font sistem.** Layout meminta `Inter`, sedangkan font yang dimuat bernama `Inter Variable`. Sudah diperbaiki.
+3. **Bug: ukuran label meleset saat zoom out.** Chrome membulatkan lebar tiap huruf pada ukuran kecil, jadi label bisa lebih lebar dari kapsulnya. Pengukuran dan SVG sekarang memakai `geometricPrecision`.
+4. **Peta horizontal dengan lebih dari sekitar 16 topik utama tidak muat dalam satu layar laptop** bila label harus minimal 11 px. Pengguna menggeser peta; mode radial tetap muat.
+5. **Fan besar (lebih dari 8 sibling):** beberapa garis masih lewat di belakang node. Mencegahnya membuat peta jauh lebih besar.
+6. **Warna cabang bisa berubah saat tetangganya dihapus.** Ini akibat aturan FR-MAP-09 (hash ID, lalu geser bila sama dengan sibling sebelumnya) dan tidak diubah di sini.
+
 ### 2026-12-24 — Rilis v0.1 (M8)
 
 - Task: T8.1

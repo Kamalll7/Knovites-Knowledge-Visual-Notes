@@ -1,13 +1,15 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
 @import './ui/tokens.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
+  --font-sans:
+    'Atkinson Hyperlegible Next Variable', 'Inter Variable', system-ui, -apple-system, sans-serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -58,13 +60,110 @@
     }
   }
 
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  * {
+    scrollbar-color: var(--border) transparent;
+    scrollbar-width: thin;
+  }
+
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }
 
-/* Micro-interactions (docs/spec-ui-nfr.md §8.3) */
+/*
+ * Motion (docs/spec-ui-nfr.md §8.3). Things arrive fast and settle, and leave in less time than
+ * they came. The one long movement is the map: the way from Home to a chosen node draws itself.
+ */
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ui-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes ui-sink-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+}
+@keyframes ui-unfold-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes ui-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+.ui-overlay {
+  animation: ui-fade-in 220ms var(--ease-out);
+}
+.ui-dialog {
+  animation: ui-rise-in 300ms var(--ease-out);
+}
+.ui-popover {
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: ui-unfold-in 160ms var(--ease-out);
+}
+.ui-toast {
+  animation: ui-toast-in 300ms var(--ease-out);
+}
+.ui-overlay[data-state='closed'],
+.ui-popover[data-state='closed'],
+.ui-toast[data-state='closed'] {
+  animation: ui-fade-out 120ms var(--ease-in) forwards;
+}
+.ui-dialog[data-state='closed'] {
+  animation: ui-sink-out 160ms var(--ease-in) forwards;
+}
+
+@keyframes map-path-draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+.map-path-draw {
+  animation: map-path-draw 640ms var(--ease-standard) 120ms backwards;
+}
+@keyframes page-limb-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.page-limb {
+  transform-origin: left;
+  animation: page-limb-in 420ms var(--ease-out);
+}
+.map-node-body {
+  transition: transform 90ms var(--ease-out);
+}
+.map-node-body[data-lifted='true'] {
+  transform: scale(1.05);
+}
+
 @keyframes toast-countdown {
   to {
     transform: scaleX(0);

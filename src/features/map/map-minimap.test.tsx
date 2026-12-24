@@ -13,6 +13,7 @@ import {
   computeCameraForMinimapPoint,
   computeMinimapProjection,
   computeMinimapViewportRect,
+  isWholeMapVisible,
   minimapToWorldPoint,
   worldToMinimapPoint,
 } from '@/features/map/map-minimap'
@@ -192,5 +193,31 @@ describe('map-minimap geometry and MapMinimap component [T3.9a, FR-MAP-13]', () 
     expect(
       Number(screen.getByTestId('map-minimap-viewport-rect').getAttribute('width')),
     ).toBeCloseTo(initialW, 1)
+  })
+
+  it('shows only while a part of the map is outside the viewport', () => {
+    const { visible, layout, bbox } = buildSampleLayout()
+    const viewport = { width: 1280, height: 700 }
+    const whole = { x: 640, y: 350, k: 1 }
+    expect(isWholeMapVisible(bbox, whole, viewport.width, viewport.height)).toBe(true)
+    expect(isWholeMapVisible(bbox, { x: 640, y: -200, k: 1 }, 1280, 700)).toBe(false)
+    expect(isWholeMapVisible(bbox, { x: 640, y: 350, k: 3 }, 1280, 700)).toBe(false)
+
+    const ref = createRef<MapMinimapHandle>()
+    render(
+      <MapMinimap
+        ref={ref}
+        layout={layout}
+        visible={visible}
+        bbox={bbox}
+        theme="dark"
+        onNavigateWorldPoint={vi.fn()}
+      />,
+    )
+    const minimap = screen.getByTestId('map-minimap')
+    ref.current!.updateViewportRect(whole, viewport)
+    expect(minimap).toHaveAttribute('data-idle')
+    ref.current!.updateViewportRect({ x: 640, y: 350, k: 3 }, viewport)
+    expect(minimap).not.toHaveAttribute('data-idle')
   })
 })

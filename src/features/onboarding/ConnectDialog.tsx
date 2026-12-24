@@ -16,7 +16,7 @@ import {
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
 
 const INPUT_CLASS =
-  'mt-1.5 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
+  'mt-1.5 h-9 w-full rounded-sm border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
 
 export interface ConnectDialogProps {
   readonly onClose: () => void
@@ -164,7 +164,7 @@ export function ConnectDialog({ onClose, progress }: ConnectDialogProps) {
                 {en.connect.tokenStorage}
               </span>
             </label>
-            <details className="rounded-md border border-border px-3 py-2 text-xs">
+            <details className="rounded-sm border border-border px-3 py-2 text-xs">
               <summary className="cursor-pointer font-medium">{en.connect.tokenHelpTitle}</summary>
               <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
                 {en.connect.tokenHelp.map((line) => (

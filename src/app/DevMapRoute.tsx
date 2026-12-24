@@ -18,7 +18,7 @@ import {
   type ZoomTier,
 } from '@/domain/layout'
 import { buildTree, type TreeBuildEntry } from '@/domain/tree'
-import { MapHudControls } from '@/features/map/MapHudControls'
+import { MapHudControls, MapZoomControls } from '@/features/map/MapHudControls'
 import { MapSvgView } from '@/features/map/MapSvgView'
 import { MapViewport, type MapViewportHandle } from '@/features/map/MapViewport'
 import { MAP_HUD_TOP_RESERVE_PX, computeMapBoundingBox } from '@/features/map/map-bounds'
@@ -526,16 +526,17 @@ export default function DevMapRoute() {
       </div>
 
       {isInteractive && loaded ? (
-        <MapHudControls
-          orientation={mode}
-          zoomScale={interactiveScale}
-          zoomTier={interactiveTier}
-          onOrientationChange={handleOrientationChange}
-          onZoomIn={() => viewportRef.current?.zoomIn()}
-          onZoomOut={() => viewportRef.current?.zoomOut()}
-          onFitAll={() => viewportRef.current?.fitAll()}
-          onRecenterFocus={() => viewportRef.current?.recenterFocus()}
-        />
+        <div className="flex flex-wrap items-center gap-2 px-3 py-1.5">
+          <MapHudControls orientation={mode} onOrientationChange={handleOrientationChange} />
+          <MapZoomControls
+            zoomScale={interactiveScale}
+            zoomTier={interactiveTier}
+            onZoomIn={() => viewportRef.current?.zoomIn()}
+            onZoomOut={() => viewportRef.current?.zoomOut()}
+            onFitAll={() => viewportRef.current?.fitAll()}
+            onRecenterFocus={() => viewportRef.current?.recenterFocus()}
+          />
+        </div>
       ) : null}
 
       <div className="relative flex min-h-0 flex-1">

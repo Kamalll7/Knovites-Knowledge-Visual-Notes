@@ -45,3 +45,10 @@ Lihat laporan lengkap di [`docs/spikes/s3-radial.md`](spikes/s3-radial.md). Peny
 - **FR-MAP-03 (sub-cincin stagger):** Untuk `>= 12` sibling terlihat dalam satu induk (mis. `root20Children`, `wide60Children`), node didistribusikan ke sub-cincin stagger radial deterministik (2 sub-cincin untuk `>= 12`, 3 sub-cincin untuk `>= 34`) dan busur terarah untuk fan non-root besar agar bebas tumpang tindih dengan radius yang tetap kompak.
 - **FR-MAP-05 & FR-MAP-08 (transisi & semantic zoom):** Umpan balik perubahan `zoomTier` ke state UI **dibekukan** selama animasi transisi terprogram berlangsung agar perubahan tier tidak memicu recompute layout/dimensi di tengah jalan; fokus pada node non-root memakai batas bawah `minK = 0.54` sehingga tetap terbaca pada Tier 1.
 - **FR-MAP-09 (efek sorot fokus):** Efek cahaya jalur Root→Focus dan node terfokus memakai **halo stroke** (lapisan path/outline semi-transparan di bawah elemen utama), bukan filter blur SVG (`<filter>` / `feGaussianBlur`), guna menghindari *clipping* bounding-box pada edge vertikal/horizontal maupun degradasi FPS.
+
+#### Catatan implementasi: perombakan visual (2026-12-24)
+
+- **FR-MAP-03 (kerapatan):** Setelah layout cincin selesai, `compactRadialLayout` menarik tiap node ke arah induknya sampai ada yang menghalangi. Node boleh berputar sedikit, tetapi urutan sibling dan jarak minimum tetap terjaga. Layout cincin dan hash emasnya tidak berubah.
+- **FR-MAP-05/06 (fit):** Fit memilih tingkat zoom yang memuat seluruh peta, dengan label minimal 11 px di layar.
+- **FR-MAP-08 (tingkat zoom):** Cucu fokus dan status sudah terlihat mulai skala 0.5, bukan 1.2. Saat zoom out, label membesar di peta (14, 22, 34, 55 px) supaya tetap terbaca. Di bawah 0.5 hanya topik utama yang tampil sebagai lingkaran.
+- **FR-MAP-13 (minimap):** Disembunyikan selama seluruh peta terlihat, karena tidak ada tempat lain untuk dituju dan ia menutupi node.

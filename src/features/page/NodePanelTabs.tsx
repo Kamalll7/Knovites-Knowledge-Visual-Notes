@@ -56,7 +56,7 @@ export function ChildrenTab({
             <li key={node.id}>
               <Link
                 to={getPageRouteForNode(node.id)}
-                className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-foreground hover:bg-muted"
+                className="flex items-center gap-2 rounded-sm px-1.5 py-1.5 text-foreground hover:bg-muted"
               >
                 <span className="min-w-0 flex-1 truncate text-[13px]">
                   {node.meta.title || node.slug}
@@ -64,14 +64,14 @@ export function ChildrenTab({
                 {node.meta.status !== 'none' ? (
                   <span
                     className={cn(
-                      'shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-medium',
+                      'shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium',
                       STATUS_BADGE_CLASSES[node.meta.status],
                     )}
                   >
                     {en.nodePage.statuses[node.meta.status]}
                   </span>
                 ) : null}
-                <span className="shrink-0 text-[10px] text-muted-foreground">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {en.nodePage.types[node.meta.type]}
                 </span>
               </Link>
@@ -97,7 +97,7 @@ export function ChildrenTab({
               setTitle(event.target.value)
               setError(null)
             }}
-            className="h-8 w-full rounded-md border border-input bg-background px-2 text-[13px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-8 w-full rounded-sm border border-input bg-background px-2 text-[13px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           />
           <div className="flex items-center gap-1.5">
             <select
@@ -105,7 +105,7 @@ export function ChildrenTab({
               aria-label={en.nodePage.typeLabel}
               value={type}
               onChange={(event) => setType(event.target.value as NodeType)}
-              className="h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="h-7 min-w-0 flex-1 rounded-sm border border-input bg-background px-1.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               {NODE_TYPE_OPTIONS.map((option) => (
                 <option key={option} value={option}>
@@ -203,7 +203,7 @@ export function InfoTab({
       <div>
         <dt>{en.nodePage.idLabel}</dt>
         <dd className="mt-0.5 flex items-center gap-1 text-foreground">
-          <span className="font-mono text-[11px] break-all">{nodeId}</span>
+          <span className="font-mono text-xs break-all">{nodeId}</span>
           <CopyIdButton id={nodeId} />
         </dd>
       </div>
@@ -212,7 +212,7 @@ export function InfoTab({
           <dt>{en.nodePage.folder}</dt>
           <dd
             data-testid="node-page-path"
-            className="mt-0.5 font-mono text-[11px] break-all text-foreground"
+            className="mt-0.5 font-mono text-xs break-all text-foreground"
           >
             {node.path}
           </dd>

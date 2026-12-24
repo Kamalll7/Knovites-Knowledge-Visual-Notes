@@ -129,7 +129,7 @@ export function CanvasTextSurface({
           data-empty={isEmpty && mode !== 'editing' ? 'true' : 'false'}
           data-editing={mode === 'editing' ? 'true' : undefined}
           onWheelCapture={handleWheelCapture}
-          className={`knovites-canvas-card rounded-xl border p-3.5 ${frameNone ? '' : 'shadow-sm'}`}
+          className="knovites-canvas-card rounded-sm border p-3.5"
           style={{
             backgroundColor: resolveCanvasCardBgCss(element.style.bg),
             borderColor: resolveCanvasCardBorderCss(element.style.border),
@@ -254,7 +254,7 @@ export function CanvasImageSurface({ elementId, element }: CanvasImageSurfacePro
       data-testid={`canvas-image-node-${elementId}`}
       data-element-type="image"
       data-asset-status={status}
-      className="knovites-canvas-image flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/85 p-4 text-center shadow-sm"
+      className="knovites-canvas-image flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/85 p-4 text-center"
     >
       <ImageIcon className="size-6 text-muted-foreground" aria-hidden="true" />
       <p className="mt-2 max-w-full truncate text-xs font-medium text-foreground">
@@ -273,7 +273,7 @@ export function CanvasImageSurface({ elementId, element }: CanvasImageSurfacePro
             event.stopPropagation()
             retry()
           }}
-          className="nodrag nopan mt-2 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          className="nodrag nopan mt-2 rounded-sm border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           {en.canvas.image.retry}
         </button>

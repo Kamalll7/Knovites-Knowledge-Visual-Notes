@@ -78,6 +78,18 @@ function applyEdgeFrameToDom(
   }
 }
 
+export interface MapSemanticZoom {
+  /** The same object for every zoom inside one level. */
+  readonly levelAt: (scale: number) => { readonly tier: ZoomTier }
+  readonly fitCamera: (width: number, height: number, insets: CameraHudInsets) => CameraTransform
+}
+
+/** Time in which nodes glide to their place in the layout of another zoom level. */
+const LEVEL_CHANGE_MS = 260
+
+/** The map grows out of Home once per visit, not each time the person comes back to it. */
+let hasGrown = false
+
 export interface UseMapViewportControllerOptions {
   readonly containerRef: React.RefObject<HTMLDivElement | null>
   readonly svgRef: React.RefObject<SVGSVGElement | null>
@@ -92,6 +104,8 @@ export interface UseMapViewportControllerOptions {
   readonly orientation: MapEdgeOrientation
   readonly nonRootCount: number
   readonly hudInsets?: CameraHudInsets
+  /** Own zoom levels, each with its own layout; without it the default tiers apply. */
+  readonly semanticZoom?: MapSemanticZoom
   readonly onScaleTierChange?: (scale: number, tier: ZoomTier) => void
   readonly onFrameSample?: (dtMs: number) => void
   readonly onCameraChange?: (
@@ -119,6 +133,7 @@ export function useMapViewportController({
   orientation,
   nonRootCount,
   hudInsets = ZERO_HUD_INSETS,
+  semanticZoom,
   onScaleTierChange,
   onFrameSample,
   onCameraChange,
@@ -129,6 +144,7 @@ export function useMapViewportController({
   const cameraRef = useRef<CameraTransform>({ x: 640, y: 360, k: 1 })
   const liveNodePositionsRef = useRef<Map<string, NodeTransitionState>>(new Map())
   const rafIdRef = useRef<number | null>(null)
+  const nodeRafIdRef = useRef<number | null>(null)
   const interactionPerfRafRef = useRef<number | null>(null)
   const isTransitioningRef = useRef(false)
   const isAnimatingNodesRef = useRef(false)
@@ -150,6 +166,7 @@ export function useMapViewportController({
   const orientationRef = useRef(orientation)
   const focusIdRef = useRef(focusId)
   const hudInsetsRef = useRef(hudInsets)
+  const semanticZoomRef = useRef(semanticZoom)
   const onScaleTierChangeRef = useRef(onScaleTierChange)
   const onFrameSampleRef = useRef(onFrameSample)
   const onCameraChangeRef = useRef(onCameraChange)
@@ -163,6 +180,7 @@ export function useMapViewportController({
     orientationRef.current = orientation
     focusIdRef.current = focusId
     hudInsetsRef.current = hudInsets
+    semanticZoomRef.current = semanticZoom
     onScaleTierChangeRef.current = onScaleTierChange
     onFrameSampleRef.current = onFrameSample
     onCameraChangeRef.current = onCameraChange
@@ -204,9 +222,15 @@ export function useMapViewportController({
 
   const notifyScaleTier = useCallback((scale: number, force = false) => {
     if (isTransitioningRef.current && !force) return
-    const resolved = resolveViewportZoomTier(scale)
+    const levelAt = semanticZoomRef.current?.levelAt
+    const resolved = levelAt ? levelAt(scale) : resolveViewportZoomTier(scale)
     const prev = lastReportedRef.current
-    if (force || Math.abs(scale - prev.scale) >= 0.015 || resolved.tier !== prev.tier) {
+    if (
+      force ||
+      Math.abs(scale - prev.scale) >= 0.015 ||
+      resolved.tier !== prev.tier ||
+      (levelAt && resolved !== levelAt(prev.scale))
+    ) {
       lastReportedRef.current = { scale, tier: resolved.tier }
       onScaleTierChangeRef.current?.(scale, resolved.tier)
     }
@@ -232,6 +256,57 @@ export function useMapViewportController({
     interactionPerfRafRef.current = requestAnimationFrame(tick)
   }, [])
 
+  const cancelNodeAnimation = useCallback(() => {
+    if (nodeRafIdRef.current !== null) cancelAnimationFrame(nodeRafIdRef.current)
+    nodeRafIdRef.current = null
+  }, [])
+
+  const applyNodesToDom = useCallback(
+    (posMap: Map<string, NodeTransitionState>, settled: boolean) => {
+      liveNodePositionsRef.current = posMap
+      for (const [id, st] of posMap.entries()) {
+        const el = nodeGroupRefs.current.get(id)
+        if (!el) continue
+        const scalePart = st.scale !== 1 ? ` scale(${st.scale.toFixed(3)})` : ''
+        el.setAttribute(
+          'transform',
+          `translate(${st.x.toFixed(2)}, ${st.y.toFixed(2)})${scalePart}`,
+        )
+        el.style.opacity = st.opacity < 1 ? st.opacity.toFixed(3) : ''
+      }
+      applyEdgeFrameToDom(
+        edgeRefs.current,
+        posMap,
+        layoutRef.current,
+        renderedEdgesRef.current,
+        orientationRef.current,
+        settled,
+      )
+    },
+    [edgeRefs, nodeGroupRefs],
+  )
+
+  /** Moves nodes only; the person can keep panning and zooming meanwhile. */
+  const animateNodes = useCallback(() => {
+    cancelNodeAnimation()
+    const target = layoutRef.current
+    const from = buildTransitionStartPositions(
+      liveNodePositionsRef.current,
+      target,
+      visibleRef.current,
+    )
+    applyNodesToDom(interpolateNodePositions(from, target, 0, false), false)
+    // Measured from the first frame, so both times come from the same clock.
+    let startedAt: number | null = null
+    const step = (now: number) => {
+      startedAt ??= now
+      const t = Math.min(1, (now - startedAt) / LEVEL_CHANGE_MS)
+      applyNodesToDom(interpolateNodePositions(from, target, t, false), t >= 1)
+      nodeRafIdRef.current = t < 1 ? requestAnimationFrame(step) : null
+    }
+    nodeRafIdRef.current = requestAnimationFrame(step)
+  }, [applyNodesToDom, cancelNodeAnimation])
+
   const cancelAnimation = useCallback(() => {
     if (rafIdRef.current !== null) {
       cancelAnimationFrame(rafIdRef.current)
@@ -243,15 +318,14 @@ export function useMapViewportController({
   }, [])
 
   const animateCameraAndNodes = useCallback(
-    (targetCam: CameraTransform, animateNodes: boolean) => {
+    (targetCam: CameraTransform, withNodes: boolean) => {
       cancelAnimation()
+      if (withNodes) cancelNodeAnimation()
       const reduced = prefersReducedMotion()
       const currentLayout = layoutRef.current
       const currentVisible = visibleRef.current
-      const currentEdges = renderedEdgesRef.current
-      const currentOrientation = orientationRef.current
       const startCam = cameraRef.current
-      const startPositions = animateNodes
+      const startPositions = withNodes
         ? buildTransitionStartPositions(liveNodePositionsRef.current, currentLayout, currentVisible)
         : liveNodePositionsRef.current
 
@@ -259,29 +333,12 @@ export function useMapViewportController({
         const cam = interpolateCamera(startCam, targetCam, rawT, reduced)
         applyCameraToDom(cam)
         if (
-          animateNodes &&
+          withNodes &&
           (reduced ||
             (isAnimatingNodesRef.current && transitionLayoutRef.current === currentLayout))
         ) {
-          const posMap = interpolateNodePositions(startPositions, currentLayout, rawT, reduced)
-          liveNodePositionsRef.current = posMap
-          const groupMap = nodeGroupRefs.current
-          for (const [id, st] of posMap.entries()) {
-            const el = groupMap.get(id)
-            if (!el) continue
-            const scalePart = st.scale !== 1 ? ` scale(${st.scale.toFixed(3)})` : ''
-            el.setAttribute(
-              'transform',
-              `translate(${st.x.toFixed(2)}, ${st.y.toFixed(2)})${scalePart}`,
-            )
-            el.style.opacity = st.opacity < 1 ? st.opacity.toFixed(3) : ''
-          }
-          applyEdgeFrameToDom(
-            edgeRefs.current,
-            posMap,
-            currentLayout,
-            currentEdges,
-            currentOrientation,
+          applyNodesToDom(
+            interpolateNodePositions(startPositions, currentLayout, rawT, reduced),
             reduced || rawT >= 1,
           )
         }
@@ -295,11 +352,11 @@ export function useMapViewportController({
       }
 
       isTransitioningRef.current = true
-      isAnimatingNodesRef.current = animateNodes
-      transitionLayoutRef.current = animateNodes ? currentLayout : null
+      isAnimatingNodesRef.current = withNodes
+      transitionLayoutRef.current = withNodes ? currentLayout : null
       stopInteractionPerfRaf()
       applyFrame(0)
-      const tStart = performance.now()
+      let tStart: number | null = null
       let lastRafTs: number | null = null
 
       const step = (now: number) => {
@@ -307,6 +364,7 @@ export function useMapViewportController({
           onFrameSampleRef.current?.(now - lastRafTs)
         }
         lastRafTs = now
+        tStart ??= now
         const rawT = Math.min(1, (now - tStart) / MAP_FOCUS_TRANSITION_MS)
         applyFrame(rawT)
         if (rawT < 1) {
@@ -324,14 +382,30 @@ export function useMapViewportController({
     },
     [
       applyCameraToDom,
+      applyNodesToDom,
       cancelAnimation,
-      edgeRefs,
-      nodeGroupRefs,
+      cancelNodeAnimation,
       notifyScaleTier,
       stopInteractionPerfRaf,
       syncZoomBehaviorTransform,
     ],
   )
+
+  const getFitCamera = useCallback((): CameraTransform => {
+    const { width, height } = getViewportSize()
+    return (
+      semanticZoomRef.current?.fitCamera(width, height, hudInsetsRef.current) ??
+      computeCameraForFocus(
+        layoutRef.current,
+        focusIdRef.current,
+        width,
+        height,
+        'fit-all',
+        hudInsetsRef.current,
+        cameraRef.current.k,
+      )
+    )
+  }, [getViewportSize])
 
   // Setup d3-zoom ONCE per empty<->non-empty lifecycle (reads bbox via ref, enforces pan clamp in .constrain)
   useLayoutEffect(() => {
@@ -402,12 +476,14 @@ export function useMapViewportController({
     return () => {
       stopInteractionPerfRaf()
       cancelAnimation()
+      cancelNodeAnimation()
       select(svg).on('.zoom', null)
       zoomBehaviorRef.current = null
     }
   }, [
     applyCameraToDom,
     cancelAnimation,
+    cancelNodeAnimation,
     getViewportSize,
     hasNodes,
     notifyScaleTier,
@@ -429,15 +505,18 @@ export function useMapViewportController({
     const nextKey = { focusId, orientation, rootId: layout.rootId, hasNodes }
     if (prev === null) {
       prevTransitionKeyRef.current = nextKey
-      const targetCam = computeCameraForFocus(
-        currentLayout,
-        focusId,
-        width,
-        height,
-        'fit-all',
-        hudInsetsRef.current,
-        cameraRef.current.k,
-      )
+      const targetCam = getFitCamera()
+      if (semanticZoomRef.current && !hasGrown && !prefersReducedMotion()) {
+        hasGrown = true
+        const root = currentLayout.nodes[currentLayout.rootId]
+        liveNodePositionsRef.current = new Map(
+          root ? [[root.id, { x: root.x, y: root.y, scale: 1, opacity: 1 }]] : [],
+        )
+        applyCameraToDom(targetCam)
+        syncZoomBehaviorTransform(targetCam)
+        animateCameraAndNodes(targetCam, true)
+        return
+      }
       const initialPositions = new Map<string, NodeTransitionState>()
       for (const id of currentLayout.orderedIds) {
         const n = currentLayout.nodes[id]
@@ -483,6 +562,15 @@ export function useMapViewportController({
     // Disarm any stale node interpolation from a previous layout/tier so RAF cannot overwrite new-tier DOM nodes/edges
     isAnimatingNodesRef.current = false
     transitionLayoutRef.current = null
+    cancelNodeAnimation()
+    if (
+      semanticZoomRef.current &&
+      liveNodePositionsRef.current.size > 0 &&
+      !prefersReducedMotion()
+    ) {
+      animateNodes()
+      return
+    }
     const synced = new Map<string, NodeTransitionState>()
     for (const id of layout.orderedIds) {
       const n = layout.nodes[id]
@@ -496,7 +584,16 @@ export function useMapViewportController({
     }
     liveNodePositionsRef.current = synced
     applyEdgeFrameToDom(edgeRefs.current, synced, layout, renderedEdges, orientation, true)
-  }, [edgeRefs, hasNodes, layout, nodeGroupRefs, orientation, renderedEdges])
+  }, [
+    animateNodes,
+    cancelNodeAnimation,
+    edgeRefs,
+    hasNodes,
+    layout,
+    nodeGroupRefs,
+    orientation,
+    renderedEdges,
+  ])
 
   const zoomIn = useCallback(() => {
     const { width, height } = getViewportSize()
@@ -515,20 +612,8 @@ export function useMapViewportController({
   }, [animateCameraAndNodes, getViewportSize])
 
   const fitAll = useCallback(() => {
-    const { width, height } = getViewportSize()
-    animateCameraAndNodes(
-      computeCameraForFocus(
-        layoutRef.current,
-        focusIdRef.current,
-        width,
-        height,
-        'fit-all',
-        hudInsetsRef.current,
-        cameraRef.current.k,
-      ),
-      false,
-    )
-  }, [animateCameraAndNodes, getViewportSize])
+    animateCameraAndNodes(getFitCamera(), false)
+  }, [animateCameraAndNodes, getFitCamera])
 
   const recenterFocus = useCallback(() => {
     const { width, height } = getViewportSize()

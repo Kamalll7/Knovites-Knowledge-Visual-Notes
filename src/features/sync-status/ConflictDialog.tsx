@@ -143,7 +143,7 @@ export function ConflictDialog({ onClose, renderElement }: ConflictDialogProps) 
                 <fieldset
                   key={conflict.id}
                   data-testid="conflict-item"
-                  className="rounded-md border border-border p-3"
+                  className="rounded-sm border border-border p-3"
                 >
                   <legend className="px-1 text-xs text-muted-foreground">
                     {conflict.kind === 'field'
@@ -154,7 +154,7 @@ export function ConflictDialog({ onClose, renderElement }: ConflictDialogProps) 
                     <div className="mb-3 grid gap-3 sm:grid-cols-2">
                       {(['mine', 'theirs'] as const).map((side) => (
                         <div key={side} className="min-w-0 space-y-1.5">
-                          <p className="text-[11px] font-medium text-muted-foreground">
+                          <p className="text-xs font-medium text-muted-foreground">
                             {side === 'mine' ? en.conflicts.myVersion : en.conflicts.theirVersion}
                           </p>
                           <div className="text-sm break-words">{version(conflict, side)}</div>
@@ -169,7 +169,7 @@ export function ConflictDialog({ onClose, renderElement }: ConflictDialogProps) 
                         <label
                           key={choice}
                           className={cn(
-                            'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                            'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 text-xs font-medium has-focus-visible:ring-2 has-focus-visible:ring-ring',
                             selected
                               ? 'border-primary bg-primary/15'
                               : 'border-border hover:bg-muted',

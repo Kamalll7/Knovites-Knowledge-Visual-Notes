@@ -42,7 +42,7 @@ export function ShortcutsDialog({ onClose }: { readonly onClose: () => void }) {
                       {keys.split(' ').map((key, index) => (
                         <kbd
                           key={index}
-                          className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] text-foreground"
+                          className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-sans text-xs text-foreground"
                         >
                           {KEY_NAMES[key] ?? key}
                         </kbd>

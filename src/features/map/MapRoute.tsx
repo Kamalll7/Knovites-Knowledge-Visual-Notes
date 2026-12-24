@@ -8,23 +8,16 @@ import {
   type FormEvent,
 } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { HeaderSlot } from '@/app/HeaderSlot'
 import { readMapFocusState } from '@/app/map-focus'
 import { useMapOrientationPreference } from '@/app/map-preferences'
 import { getPageRouteForNode } from '@/app/store'
 import { useTheme } from '@/app/theme-context'
 import { useWorkspaceStore } from '@/app/workspace-context'
-import {
-  MAP_ROOT_ID,
-  OVERFLOW_NODE_PREFIX,
-  computeHorizontalLayout,
-  computeRadialLayout,
-  computeVisible,
-  type MapLayoutResult,
-  type ZoomTier,
-} from '@/domain/layout'
+import { MAP_ROOT_ID, OVERFLOW_NODE_PREFIX } from '@/domain/layout'
 import type { NodeStatus, NodeType } from '@/domain/schema'
 import { MapBreadcrumb } from '@/features/map/MapBreadcrumb'
-import { MapHudControls, type MapViewMode } from '@/features/map/MapHudControls'
+import { MapHudControls, MapZoomControls, type MapViewMode } from '@/features/map/MapHudControls'
 import { MapMinimap, type MapMinimapHandle } from '@/features/map/MapMinimap'
 import type { MapWelcome } from '@/features/map/MapSvgView'
 import { MapOutlineView } from '@/features/map/MapOutlineView'
@@ -33,11 +26,24 @@ import { NodeActionToolbar } from '@/features/map/NodeActionToolbar'
 import { DeleteNodeDialog, MoveNodeDialog } from '@/features/map/NodeCrudDialogs'
 import { computeMapBoundingBox } from '@/features/map/map-bounds'
 import { buildBreadcrumbTrail } from '@/features/map/map-breadcrumb'
-import type { CameraTransform } from '@/features/map/map-camera'
+import {
+  ZERO_HUD_INSETS,
+  computeCameraForFocus,
+  type CameraTransform,
+} from '@/features/map/map-camera'
 import { collectWorkspaceCrossLinks } from '@/features/map/map-cross-links'
-import { MAP_CAPSULE_BOX_CONFIG, createCanvasTextMeasurer } from '@/features/map/map-measure'
+import { createCanvasTextMeasurer } from '@/features/map/map-measure'
+import {
+  buildMapView,
+  createMapViews,
+  findFittingCamera,
+  mapZoomLevelAt,
+} from '@/features/map/map-zoom-levels'
 import { useMapKeyboard } from '@/features/map/useMapKeyboard'
+import type { MapSemanticZoom } from '@/features/map/useMapViewportController'
+import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
+import { branchColorOf } from '@/ui/lib/branch-color'
 
 const PHASE1_NODE_TYPES: readonly Exclude<NodeType, 'lab'>[] = [
   'concept',
@@ -45,6 +51,9 @@ const PHASE1_NODE_TYPES: readonly Exclude<NodeType, 'lab'>[] = [
   'technique',
   'challenge',
 ]
+
+/** Top and bottom bar around the map, for the first guess of its size. */
+const MAP_BARS_HEIGHT_PX = 104
 
 /**
  * Main map route (`/`) wired to `useWorkspaceStore`, theme, persisted orientation (`T3.3b`),
@@ -89,8 +98,6 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
   const [expandedOverflowParentIds, setExpandedOverflowParentIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   )
-  const [zoomScale, setZoomScale] = useState<number>(1)
-  const [zoomTier, setZoomTier] = useState<ZoomTier>(1)
   const [fontVersion, setFontVersion] = useState(0)
   const [keyboardFocusActive, setKeyboardFocusActive] = useState(false)
   const [toolbarInteractiveOpen, setToolbarInteractiveOpen] = useState(false)
@@ -130,38 +137,61 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
     [tree, effectiveFocusId, rootHome.title],
   )
 
-  const visible = useMemo(
-    () =>
-      computeVisible({
-        tree,
-        rootTitle: rootHome.title,
-        focusId: effectiveFocusId,
-        expandedOverflowParentIds,
-        zoomTier,
-      }),
-    [tree, rootHome.title, effectiveFocusId, expandedOverflowParentIds, zoomTier],
+  const viewAt = useMemo(() => {
+    void fontVersion
+    return createMapViews((zoomLevel) =>
+      buildMapView(
+        {
+          tree,
+          rootTitle: rootHome.title,
+          focusId: effectiveFocusId,
+          expandedOverflowParentIds,
+        },
+        measurer.measure,
+        orientation,
+        zoomLevel,
+      ),
+    )
+  }, [
+    tree,
+    rootHome.title,
+    effectiveFocusId,
+    expandedOverflowParentIds,
+    measurer,
+    fontVersion,
+    orientation,
+  ])
+
+  const semanticZoom = useMemo<MapSemanticZoom>(
+    () => ({
+      levelAt: mapZoomLevelAt,
+      fitCamera: (width, height, insets) =>
+        findFittingCamera(viewAt, (candidate, maxK) =>
+          computeCameraForFocus(
+            candidate,
+            effectiveFocusId,
+            width,
+            height,
+            'fit-all',
+            insets,
+            1,
+            maxK,
+          ),
+        ),
+    }),
+    [viewAt, effectiveFocusId],
   )
 
-  const layout = useMemo<MapLayoutResult>(() => {
-    void fontVersion
-    if (orientation === 'horizontal') {
-      return computeHorizontalLayout({
-        visible,
-        measureText: measurer.measure,
-        scale: zoomScale,
-        tier: zoomTier,
-        config: MAP_CAPSULE_BOX_CONFIG,
-      })
-    }
-    return computeRadialLayout({
-      visible,
-      measureText: measurer.measure,
-      scale: zoomScale,
-      tier: zoomTier,
-      config: MAP_CAPSULE_BOX_CONFIG,
-    })
-  }, [visible, measurer, fontVersion, orientation, zoomScale, zoomTier])
-
+  // Starts close to the zoom the map will open with, so the first layout is already the right one.
+  const [zoomScale, setZoomScale] = useState<number>(
+    () =>
+      semanticZoom.fitCamera(
+        window.innerWidth,
+        window.innerHeight - MAP_BARS_HEIGHT_PX,
+        ZERO_HUD_INSETS,
+      ).k,
+  )
+  const { level, visible, layout } = viewAt(mapZoomLevelAt(zoomScale))
   const bbox = useMemo(() => computeMapBoundingBox(layout), [layout])
   const crossLinks = useMemo(
     () => collectWorkspaceCrossLinks(tree, canvasCrossLinks),
@@ -319,11 +349,6 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
     return { ok: true }
   }, [deleteNode, effectiveFocusId, focusedNode])
 
-  const handleScaleTierChange = useCallback((nextScale: number, nextTier: ZoomTier) => {
-    setZoomScale(nextScale)
-    setZoomTier(nextTier)
-  }, [])
-
   useMapKeyboard({
     tree,
     focusId: effectiveFocusId,
@@ -341,28 +366,23 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
   })
 
   return (
-    <section className="flex h-[calc(100vh-3.5rem)] w-full flex-1 flex-col overflow-hidden">
+    <section className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       {hasNodes ? (
-        <MapHudControls
-          leading={<MapBreadcrumb items={breadcrumbItems} onSelectNode={handleSelectNode} />}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          orientation={orientation}
-          zoomScale={zoomScale}
-          zoomTier={zoomTier}
-          onOrientationChange={setOrientation}
-          onZoomIn={() => viewportRef.current?.zoomIn()}
-          onZoomOut={() => viewportRef.current?.zoomOut()}
-          onFitAll={() => viewportRef.current?.fitAll()}
-          onRecenterFocus={() => viewportRef.current?.recenterFocus()}
-        />
+        <HeaderSlot>
+          <MapHudControls
+            leading={
+              <MapBreadcrumb tree={tree} items={breadcrumbItems} onSelectNode={handleSelectNode} />
+            }
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            orientation={orientation}
+            onOrientationChange={setOrientation}
+          />
+        </HeaderSlot>
       ) : null}
 
       {!hasNodes && creatingFirstNode ? (
-        <div
-          data-testid="create-first-node-panel"
-          className="border-b border-border bg-card px-4 py-3"
-        >
+        <div data-testid="create-first-node-panel" className="px-4 py-3">
           <form
             onSubmit={(e) => void handleSubmitFirstNode(e)}
             className="mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-2"
@@ -388,18 +408,18 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
                 }
               }}
               placeholder="Topic title (e.g. PWN)"
-              className="h-8 min-w-[14rem] rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="h-8 min-w-[14rem] rounded-sm border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
             />
             <select
               aria-label="Node type"
               data-testid="create-first-node-type"
               value={firstNodeType}
               onChange={(e) => setFirstNodeType(e.target.value as Exclude<NodeType, 'lab'>)}
-              className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="h-8 rounded-sm border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               {PHASE1_NODE_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {en.nodePage.types[t]}
                 </option>
               ))}
             </select>
@@ -456,7 +476,8 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
             onReparentNode={handleDragReparent}
             onCreateFirstNode={handleOpenFirstNodeForm}
             {...(welcome ? { welcome } : {})}
-            onScaleTierChange={handleScaleTierChange}
+            semanticZoom={semanticZoom}
+            onScaleTierChange={setZoomScale}
             onCameraChange={handleCameraChange}
           />
           {hasNodes ? (
@@ -473,24 +494,37 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
       )}
 
       {hasNodes ? (
-        <NodeActionToolbar
-          key={effectiveFocusId}
-          focusId={effectiveFocusId}
-          focusedNode={focusedNode}
-          rootTitle={rootHome.title}
-          siblingIndex={siblingIndex}
-          siblingCount={siblingIds.length}
-          theme={resolvedTheme}
-          writeDisabled={writeDisabled}
-          onOpenNode={handleOpenNode}
-          onCreateChild={handleCreateChild}
-          onRenameNode={handleRenameFocused}
-          onUpdateMeta={handleUpdateFocusedMeta}
-          onReorderNode={handleReorderFocused}
-          onRequestMove={() => setMoveDialogOpen(true)}
-          onRequestDelete={() => setDeleteDialogOpen(true)}
-          onInteractiveOpenChange={setToolbarInteractiveOpen}
-        />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4">
+          <NodeActionToolbar
+            key={effectiveFocusId}
+            focusId={effectiveFocusId}
+            focusedNode={focusedNode}
+            rootTitle={rootHome.title}
+            branchColor={branchColorOf(tree, effectiveFocusId)}
+            siblingIndex={siblingIndex}
+            siblingCount={siblingIds.length}
+            theme={resolvedTheme}
+            writeDisabled={writeDisabled}
+            onOpenNode={handleOpenNode}
+            onCreateChild={handleCreateChild}
+            onRenameNode={handleRenameFocused}
+            onUpdateMeta={handleUpdateFocusedMeta}
+            onReorderNode={handleReorderFocused}
+            onRequestMove={() => setMoveDialogOpen(true)}
+            onRequestDelete={() => setDeleteDialogOpen(true)}
+            onInteractiveOpenChange={setToolbarInteractiveOpen}
+          />
+          {viewMode === 'map' ? (
+            <MapZoomControls
+              zoomScale={zoomScale}
+              zoomTier={level.tier}
+              onZoomIn={() => viewportRef.current?.zoomIn()}
+              onZoomOut={() => viewportRef.current?.zoomOut()}
+              onFitAll={() => viewportRef.current?.fitAll()}
+              onRecenterFocus={() => viewportRef.current?.recenterFocus()}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {focusedNode ? (

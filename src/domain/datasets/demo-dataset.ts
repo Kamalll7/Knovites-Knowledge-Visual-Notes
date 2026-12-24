@@ -44,7 +44,7 @@ const DEMO_SPECS: readonly DemoSpecNode[] = [
     type: 'category',
     status: 'practiced',
     tags: ['pwn', 'binary-exploitation'],
-    color: '#e11d48',
+    color: null,
   },
   {
     key: 're',
@@ -53,7 +53,7 @@ const DEMO_SPECS: readonly DemoSpecNode[] = [
     type: 'category',
     status: 'learning',
     tags: ['re', 'reverse-engineering'],
-    color: '#0284c7',
+    color: null,
   },
   {
     key: 'crypto',
@@ -62,7 +62,7 @@ const DEMO_SPECS: readonly DemoSpecNode[] = [
     type: 'category',
     status: 'mastered',
     tags: ['crypto', 'math'],
-    color: '#059669',
+    color: null,
   },
 
   // Level 2 under PWN (4)

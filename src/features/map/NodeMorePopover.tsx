@@ -5,6 +5,7 @@ import type { TreeNode } from '@/domain/tree'
 import { MAP_THEME_PALETTES, type MapThemeMode } from '@/features/map/map-colors'
 import { Button } from '@/ui/components/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/components/popover'
+import { paletteIndexOf } from '@/ui/lib/branch-color'
 import { cn } from '@/ui/lib/utils'
 
 const PHASE1_NODE_TYPES: readonly Exclude<NodeType, 'lab'>[] = [
@@ -53,6 +54,7 @@ export function NodeMorePopover({
   const [tagDraft, setTagDraft] = useState('')
   const [tagError, setTagError] = useState<string | null>(null)
   const palette = MAP_THEME_PALETTES[theme]
+  const chosenIndex = focusedNode.meta.color ? paletteIndexOf(focusedNode.meta.color) : null
 
   const handleAddTag = async (event: FormEvent) => {
     event.preventDefault()
@@ -93,15 +95,14 @@ export function NodeMorePopover({
           disabled={disabled}
           data-testid="node-action-more"
           aria-label="More node actions"
-          className="h-7 gap-1 px-2 text-xs"
         >
-          <MoreHorizontal className="size-3.5" aria-hidden="true" />
+          <MoreHorizontal aria-hidden="true" />
           <span>More</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3 p-3 text-xs">
         <div>
-          <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Type</p>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">Type</p>
           <div className="grid grid-cols-2 gap-1">
             {PHASE1_NODE_TYPES.map((typeOption) => (
               <button
@@ -111,9 +112,9 @@ export function NodeMorePopover({
                 aria-pressed={focusedNode.meta.type === typeOption}
                 onClick={() => void onUpdateMeta({ type: typeOption })}
                 className={cn(
-                  'rounded border px-2 py-1 text-left capitalize transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'rounded-[6px] border px-2 py-1 text-left capitalize transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   focusedNode.meta.type === typeOption
-                    ? 'border-primary/60 bg-primary/15 font-medium text-foreground'
+                    ? 'border-transparent bg-(--marker) font-medium text-foreground'
                     : 'border-border bg-background text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -125,16 +126,16 @@ export function NodeMorePopover({
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <p className="text-[11px] font-medium text-muted-foreground">Color</p>
+            <p className="text-xs font-medium text-muted-foreground">Color</p>
             <button
               type="button"
               data-testid="color-option-auto"
               aria-pressed={focusedNode.meta.color === null}
               onClick={() => void onUpdateMeta({ color: null })}
               className={cn(
-                'rounded border px-1.5 py-0.5 text-[11px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'rounded-[6px] border px-1.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 focusedNode.meta.color === null
-                  ? 'border-primary/60 bg-primary/15 font-medium text-foreground'
+                  ? 'border-transparent bg-(--marker) font-medium text-foreground'
                   : 'border-border text-muted-foreground hover:text-foreground',
               )}
             >
@@ -143,7 +144,7 @@ export function NodeMorePopover({
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {palette.branches.map((hex, idx) => {
-              const active = focusedNode.meta.color?.toLowerCase() === hex.toLowerCase()
+              const active = chosenIndex === idx
               return (
                 <button
                   key={hex}
@@ -153,7 +154,7 @@ export function NodeMorePopover({
                   data-testid={`color-swatch-${idx}`}
                   onClick={() => void onUpdateMeta({ color: hex })}
                   className={cn(
-                    'size-5 rounded-full border-2 transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring',
+                    'size-6 rounded-full border-2 transition-transform duration-100 outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring',
                     active ? 'scale-110 border-foreground' : 'border-transparent',
                   )}
                   style={{ backgroundColor: hex }}
@@ -164,21 +165,21 @@ export function NodeMorePopover({
         </div>
 
         <div>
-          <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Tags</p>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">Tags</p>
           {focusedNode.meta.tags.length > 0 ? (
             <div className="mb-1.5 flex flex-wrap gap-1">
               {focusedNode.meta.tags.map((tag) => (
                 <span
                   key={tag}
                   data-testid={`tag-chip-${tag}`}
-                  className="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground"
+                  className="inline-flex items-center gap-1 rounded-[6px] bg-secondary px-1.5 py-0.5 text-xs text-secondary-foreground"
                 >
                   <span>#{tag}</span>
                   <button
                     type="button"
                     aria-label={`Remove tag ${tag}`}
                     onClick={() => void handleRemoveTag(tag)}
-                    className="rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                    className="rounded-[6px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     <X className="size-3" aria-hidden="true" />
                   </button>
@@ -198,7 +199,7 @@ export function NodeMorePopover({
                 setTagError(null)
               }}
               placeholder="add-tag"
-              className="h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="h-7 min-w-0 flex-1 rounded-sm border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
             />
             <Button
               type="submit"
@@ -211,7 +212,7 @@ export function NodeMorePopover({
             </Button>
           </form>
           {tagError ? (
-            <p role="alert" className="mt-1 text-[11px] text-destructive">
+            <p role="alert" className="mt-1 text-xs text-destructive">
               {tagError}
             </p>
           ) : null}

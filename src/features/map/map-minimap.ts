@@ -179,3 +179,19 @@ export function computeCameraForMinimapPoint(
     hudInsets,
   )
 }
+
+/** True when no part of the map is outside the viewport; half a pixel of rounding is allowed. */
+export function isWholeMapVisible(
+  bbox: MapBoundingBox,
+  camera: CameraTransform,
+  viewportW: number,
+  viewportH: number,
+): boolean {
+  const slack = 0.5
+  return (
+    bbox.minX * camera.k + camera.x >= -slack &&
+    bbox.minY * camera.k + camera.y >= -slack &&
+    bbox.maxX * camera.k + camera.x <= viewportW + slack &&
+    bbox.maxY * camera.k + camera.y <= viewportH + slack
+  )
+}

@@ -1,6 +1,8 @@
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent, SVGProps } from 'react'
 import {
   DEFAULT_RADIAL_LAYOUT_CONFIG,
+  formatLayoutFont,
+  nodeFontWeight,
   type MapLayoutNode,
   type TextMeasurerFn,
   type VisibleMapNode,
@@ -11,18 +13,17 @@ import {
   type MapThemeMode,
   type NodeColorStyles,
 } from '@/features/map/map-colors'
+import { mapNodeUnit } from '@/features/map/map-node-unit'
 
-/** Capsule visual geometry constants aligned with `MAP_CAPSULE_BOX_CONFIG` & Spike S3 (`FR-MAP-09`). */
-const CAPSULE_CORNER_RADIUS_PX = 14
-const FOCUS_HALO_STROKE_EXPAND_PX = 4
-const FOCUS_HALO_STROKE_WIDTH_PX = 5
-const FOCUS_HALO_OPACITY = 0.28
-const STATUS_DOT_RADIUS_PX = 3.5
+/** Measures at the base label size; every node multiplies them by its own unit. */
+const CORNER_RADIUS_PX = 11
+const HALO_WIDTH_PX = 9
+const FOCUS_RING_GAP_PX = 5
+const STATUS_DISC_RADIUS_PX = 8.5
 const STATUS_GLYPH_SIZE_PX = 10
-const CAPSULE_LEFT_PAD_PX = 8
-const STATUS_INDICATOR_OFFSET_X_PX = 18
-const CAPSULE_STATUS_GLYPH_OFFSET_X_PX = 10.5
-const STATUS_DOT_LOCAL_CX_PX = -4
+/** Distance from the left edge to the center of the status disc, and to the title after it. */
+const STATUS_CENTER_X_PX = 13.5
+const STATUS_TITLE_X_PX = 26
 
 export interface MapNodePillProps {
   readonly layoutNode: MapLayoutNode
@@ -46,30 +47,35 @@ export interface MapNodePillProps {
 function StatusGlyph({
   status,
   color,
+  discColor,
   cx,
   cy,
+  unit,
 }: {
   readonly status: Exclude<NodeStatus, 'none'>
   readonly color: string
+  readonly discColor: string
   readonly cx: number
   readonly cy: number
+  readonly unit: number
 }) {
   const half = STATUS_GLYPH_SIZE_PX / 2
-  const x0 = cx - half
-  const y0 = cy - half
 
   return (
     <g
       data-testid={`node-status-${status}`}
       role="img"
       aria-label={status}
-      transform={`translate(${x0}, ${y0})`}
+      transform={`translate(${cx - half * unit}, ${cy - half * unit})${unit === 1 ? '' : ` scale(${unit})`}`}
     >
       <circle
-        cx={STATUS_DOT_LOCAL_CX_PX}
+        cx={half}
         cy={half}
-        r={STATUS_DOT_RADIUS_PX}
-        fill={color}
+        r={STATUS_DISC_RADIUS_PX}
+        fill={discColor}
+        stroke={color}
+        strokeOpacity={0.55}
+        strokeWidth={1}
         data-testid="status-dot"
       />
       {status === 'mastered' ? (
@@ -77,23 +83,23 @@ function StatusGlyph({
           d="M 1.5 5.3 L 4.1 7.8 L 8.6 2.4"
           fill="none"
           stroke={color}
-          strokeWidth={1.6}
+          strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
           data-testid="status-icon"
         />
       ) : status === 'practiced' ? (
         <path
-          d="M 5 1 L 6.2 3.8 L 9 5 L 6.2 6.2 L 5 9 L 3.8 6.2 L 1 5 L 3.8 3.8 Z"
+          d="M 5 0.4 L 6.4 3.6 L 9.6 5 L 6.4 6.4 L 5 9.6 L 3.6 6.4 L 0.4 5 L 3.6 3.6 Z"
           fill={color}
           data-testid="status-icon"
         />
       ) : (
         <path
-          d="M 2 2.5 C 3.6 2.5 4.6 3.1 5 3.9 C 5.4 3.1 6.4 2.5 8 2.5 L 8 7.6 C 6.4 7.6 5.4 8.1 5 8.8 C 4.6 8.1 3.6 7.6 2 7.6 Z"
+          d="M 1.2 2 C 3.2 2 4.5 2.6 5 3.6 C 5.5 2.6 6.8 2 8.8 2 L 8.8 7.8 C 6.8 7.8 5.5 8.3 5 9.1 C 4.5 8.3 3.2 7.8 1.2 7.8 Z"
           fill="none"
           stroke={color}
-          strokeWidth={1.3}
+          strokeWidth={1.4}
           strokeLinejoin="round"
           data-testid="status-icon"
         />
@@ -102,16 +108,45 @@ function StatusGlyph({
   )
 }
 
+/** The outline of a node, grown by `grow` on every side. */
+function NodeOutline({
+  node,
+  corner,
+  grow = 0,
+  ...props
+}: {
+  readonly node: MapLayoutNode
+  readonly corner: number
+  readonly grow?: number
+  readonly 'data-testid'?: string
+} & SVGProps<SVGCircleElement> &
+  SVGProps<SVGRectElement>) {
+  if (node.shape === 'circle') {
+    return <circle cx={0} cy={0} r={(node.radius ?? node.width / 2) + grow} {...props} />
+  }
+  return (
+    <rect
+      x={-node.width / 2 - grow}
+      y={-node.height / 2 - grow}
+      width={node.width + grow * 2}
+      height={node.height + grow * 2}
+      rx={corner + grow}
+      {...props}
+    />
+  )
+}
+
 /**
- * Renders a single radial or horizontal map node: adaptive capsule in Tier 1/2,
- * circle with external label in Tier 0, status dot + icon (`FR-MAP-09`), focus
- * stroke halo without `<filter>`, collapsed `· N` badge, and `+N` overflow bubble.
+ * One map node. Home is a light disc, the main topics are filled with their branch color, and
+ * deeper nodes get quieter. A circle with its title outside is used when zoomed far out. Status is
+ * a colored icon on a dark disc (`FR-MAP-09`), focus a ring and a halo, both without `<filter>`.
  */
 export function MapNodePill({
   layoutNode,
   visibleNode,
   colors,
   theme,
+  measureText,
   isHovered = false,
   isKeyboardFocused = false,
   isDraggable = false,
@@ -125,175 +160,39 @@ export function MapNodePill({
   groupRef,
 }: MapNodePillProps) {
   const palette = MAP_THEME_PALETTES[theme]
-  const dropValidStroke = palette.status.mastered
-  const dropInvalidStroke = palette.branches[6]
+  const unit = mapNodeUnit(layoutNode)
   const isOverflow = layoutNode.kind === 'overflow'
   const isRoot = layoutNode.kind === 'root'
+  const isTopic = isRoot || (layoutNode.depth === 1 && !isOverflow)
   const isCircle = layoutNode.shape === 'circle'
   const status: NodeStatus = visibleNode.status
-  const statusColor = status !== 'none' ? palette.status[status] : null
-  const hasStatus = statusColor !== null
   const badgeSuffix =
     !isOverflow && !isRoot && visibleNode.hiddenCount > 0 ? ` · ${visibleNode.hiddenCount}` : ''
   const titleText = isOverflow ? visibleNode.title : layoutNode.displayTitle
+  const { fonts } = DEFAULT_RADIAL_LAYOUT_CONFIG
+  const badgeFontPx = fonts.badgePx * unit
+  const corner = isTopic || isOverflow ? layoutNode.height / 2 : CORNER_RADIUS_PX * unit
+  const label = layoutNode.labelBox
+  const outside = isCircle && label !== null
 
-  const handleClick = () => {
-    onSelect?.(layoutNode.id)
+  const titleWeight = nodeFontWeight(layoutNode, fonts)
+  const widthOf = (text: string, px: number, weight: number) =>
+    measureText ? measureText(text, formatLayoutFont(px, fonts, weight)) : 0
+
+  // Title, status, and count stay together in the middle, also in a capsule wider than its text.
+  let textX = 0
+  let statusX = 0
+  if (outside) {
+    textX = label.x - layoutNode.x + label.width / 2
+  } else if (!isCircle && status !== 'none') {
+    const contentWidth =
+      widthOf(titleText, layoutNode.modelFontPx, titleWeight) +
+      (badgeSuffix ? widthOf(badgeSuffix, badgeFontPx, fonts.weight) : 0) +
+      (STATUS_TITLE_X_PX + 10) * unit
+    const slack = measureText ? Math.max(0, (layoutNode.width - contentWidth) / 2) : 0
+    statusX = -layoutNode.width / 2 + slack + STATUS_CENTER_X_PX * unit
+    textX = -layoutNode.width / 2 + slack + STATUS_TITLE_X_PX * unit
   }
-
-  const handleDoubleClick = () => {
-    onOpen?.(layoutNode.id)
-  }
-
-  const strokeWidth = visibleNode.isFocus ? 2.2 : visibleNode.isOnFocusPath ? 1.6 : 1.15
-  const fontWeight = DEFAULT_RADIAL_LAYOUT_CONFIG.fonts.weight
-  const badgeFontPx = DEFAULT_RADIAL_LAYOUT_CONFIG.fonts.badgePx
-  const fontFamily = DEFAULT_RADIAL_LAYOUT_CONFIG.fonts.family
-
-  if (isCircle) {
-    const r = layoutNode.radius ?? layoutNode.width / 2
-    const lb = layoutNode.labelBox
-    return (
-      <g
-        ref={groupRef}
-        data-testid="map-node"
-        data-node-id={layoutNode.id}
-        data-node-kind={layoutNode.kind}
-        data-node-shape="circle"
-        data-truncated={layoutNode.isTruncated ? 'true' : 'false'}
-        data-hovered={isHovered ? 'true' : 'false'}
-        data-draggable={isDraggable ? 'true' : 'false'}
-        data-drop-state={dropState ?? undefined}
-        transform={`translate(${layoutNode.x}, ${layoutNode.y})`}
-        opacity={isDraggedSource ? 0.42 : undefined}
-        onClick={handleClick}
-        onDoubleClick={handleDoubleClick}
-        onPointerDown={(e) => onNodePointerDown?.(layoutNode.id, e)}
-        onMouseEnter={() => onHoverStart?.(layoutNode.id)}
-        onMouseLeave={() => onHoverEnd?.(layoutNode.id)}
-        style={{ cursor: isDraggable ? 'grab' : onSelect || onOpen ? 'pointer' : 'default' }}
-      >
-        <g transform={isHovered ? 'scale(1.04)' : undefined}>
-          {dropState === 'valid' ? (
-            <>
-              <circle
-                cx={0}
-                cy={0}
-                r={r + 7}
-                fill="none"
-                stroke={dropValidStroke}
-                strokeWidth={6}
-                opacity={0.26}
-              />
-              <circle
-                cx={0}
-                cy={0}
-                r={r + 4}
-                fill="none"
-                stroke={dropValidStroke}
-                strokeWidth={2.6}
-                data-testid="map-node-drop-valid"
-              />
-            </>
-          ) : dropState === 'invalid' ? (
-            <circle
-              cx={0}
-              cy={0}
-              r={r + 4}
-              fill="none"
-              stroke={dropInvalidStroke}
-              strokeWidth={2.5}
-              strokeDasharray="5 3"
-              data-testid="map-node-drop-invalid"
-            />
-          ) : null}
-          {visibleNode.isFocus ? (
-            <circle
-              cx={0}
-              cy={0}
-              r={r + FOCUS_HALO_STROKE_EXPAND_PX}
-              fill="none"
-              stroke={colors.accentHex}
-              strokeWidth={FOCUS_HALO_STROKE_WIDTH_PX}
-              opacity={FOCUS_HALO_OPACITY}
-              data-testid="map-node-focus-halo"
-            />
-          ) : null}
-          {isKeyboardFocused ? (
-            <circle
-              cx={0}
-              cy={0}
-              r={r + FOCUS_HALO_STROKE_EXPAND_PX + 3}
-              fill="none"
-              stroke={palette.accent}
-              strokeWidth={2.5}
-              strokeDasharray="6 3"
-              data-testid="map-node-keyboard-ring"
-            />
-          ) : null}
-          <circle
-            cx={0}
-            cy={0}
-            r={r}
-            fill={colors.fillHex}
-            stroke={colors.borderHex}
-            strokeWidth={strokeWidth}
-            data-testid="map-node-shape"
-          />
-          {statusColor ? (
-            <StatusGlyph
-              status={status as Exclude<NodeStatus, 'none'>}
-              color={statusColor}
-              cx={4}
-              cy={0}
-            />
-          ) : null}
-          {layoutNode.labelVisible ? (
-            <>
-              {lb ? (
-                <rect
-                  x={lb.x - layoutNode.x - 4}
-                  y={lb.y - layoutNode.y - 1}
-                  width={lb.width + 8}
-                  height={lb.height + 2}
-                  rx={6}
-                  fill={palette.bg}
-                  opacity={0.94}
-                  data-testid="map-node-label-bg"
-                />
-              ) : null}
-              <text
-                x={lb ? lb.x - layoutNode.x + lb.width / 2 : 0}
-                y={lb ? lb.y - layoutNode.y + lb.height * 0.72 : 0}
-                textAnchor="middle"
-                dominantBaseline={lb ? 'auto' : 'central'}
-                fill={colors.textHex}
-                fontSize={layoutNode.modelFontPx}
-                fontWeight={fontWeight}
-                fontFamily={fontFamily}
-                paintOrder={lb ? 'stroke' : undefined}
-                stroke={lb ? palette.bg : undefined}
-                strokeWidth={lb ? 4 : undefined}
-                strokeLinejoin={lb ? 'round' : undefined}
-                data-testid="map-node-label"
-              >
-                {titleText}
-                {badgeSuffix ? (
-                  <tspan fontSize={badgeFontPx} fill={palette.fgMuted}>
-                    {badgeSuffix}
-                  </tspan>
-                ) : null}
-              </text>
-            </>
-          ) : null}
-        </g>
-      </g>
-    )
-  }
-
-  const halfW = layoutNode.width / 2
-  const halfH = layoutNode.height / 2
-  const textX = hasStatus ? -halfW + CAPSULE_LEFT_PAD_PX + STATUS_INDICATOR_OFFSET_X_PX : 0
 
   return (
     <g
@@ -301,123 +200,134 @@ export function MapNodePill({
       data-testid="map-node"
       data-node-id={layoutNode.id}
       data-node-kind={layoutNode.kind}
-      data-node-shape="capsule"
+      data-node-shape={layoutNode.shape}
       data-truncated={layoutNode.isTruncated ? 'true' : 'false'}
       data-hovered={isHovered ? 'true' : 'false'}
       data-draggable={isDraggable ? 'true' : 'false'}
       data-drop-state={dropState ?? undefined}
       transform={`translate(${layoutNode.x}, ${layoutNode.y})`}
       opacity={isDraggedSource ? 0.42 : undefined}
-      onClick={handleClick}
-      onDoubleClick={handleDoubleClick}
+      onClick={() => onSelect?.(layoutNode.id)}
+      onDoubleClick={() => onOpen?.(layoutNode.id)}
       onPointerDown={(e) => onNodePointerDown?.(layoutNode.id, e)}
       onMouseEnter={() => onHoverStart?.(layoutNode.id)}
       onMouseLeave={() => onHoverEnd?.(layoutNode.id)}
       style={{ cursor: isDraggable ? 'grab' : onSelect || onOpen ? 'pointer' : 'default' }}
     >
-      <g transform={isHovered ? 'scale(1.04)' : undefined}>
+      <g className="map-node-body" data-lifted={isHovered || undefined}>
         {dropState === 'valid' ? (
           <>
-            <rect
-              x={-halfW - 7}
-              y={-halfH - 7}
-              width={layoutNode.width + 14}
-              height={layoutNode.height + 14}
-              rx={CAPSULE_CORNER_RADIUS_PX + 7}
+            <NodeOutline
+              node={layoutNode}
+              corner={corner}
+              grow={8 * unit}
               fill="none"
-              stroke={dropValidStroke}
-              strokeWidth={6}
-              opacity={0.26}
+              stroke={palette.status.mastered}
+              strokeWidth={7 * unit}
+              opacity={0.28}
             />
-            <rect
-              x={-halfW - 4}
-              y={-halfH - 4}
-              width={layoutNode.width + 8}
-              height={layoutNode.height + 8}
-              rx={CAPSULE_CORNER_RADIUS_PX + 4}
+            <NodeOutline
+              node={layoutNode}
+              corner={corner}
+              grow={4 * unit}
               fill="none"
-              stroke={dropValidStroke}
-              strokeWidth={2.6}
+              stroke={palette.status.mastered}
+              strokeWidth={2.6 * unit}
               data-testid="map-node-drop-valid"
             />
           </>
         ) : dropState === 'invalid' ? (
-          <rect
-            x={-halfW - 4}
-            y={-halfH - 4}
-            width={layoutNode.width + 8}
-            height={layoutNode.height + 8}
-            rx={CAPSULE_CORNER_RADIUS_PX + 4}
+          <NodeOutline
+            node={layoutNode}
+            corner={corner}
+            grow={4 * unit}
             fill="none"
-            stroke={dropInvalidStroke}
-            strokeWidth={2.5}
-            strokeDasharray="5 3"
+            stroke={palette.danger}
+            strokeWidth={2.5 * unit}
+            strokeDasharray={`${5 * unit} ${3 * unit}`}
             data-testid="map-node-drop-invalid"
           />
         ) : null}
         {visibleNode.isFocus ? (
-          <rect
-            x={-halfW - FOCUS_HALO_STROKE_EXPAND_PX}
-            y={-halfH - FOCUS_HALO_STROKE_EXPAND_PX}
-            width={layoutNode.width + FOCUS_HALO_STROKE_EXPAND_PX * 2}
-            height={layoutNode.height + FOCUS_HALO_STROKE_EXPAND_PX * 2}
-            rx={CAPSULE_CORNER_RADIUS_PX + FOCUS_HALO_STROKE_EXPAND_PX}
-            fill="none"
-            stroke={colors.accentHex}
-            strokeWidth={FOCUS_HALO_STROKE_WIDTH_PX}
-            opacity={FOCUS_HALO_OPACITY}
-            data-testid="map-node-focus-halo"
-          />
+          <>
+            <NodeOutline
+              node={layoutNode}
+              corner={corner}
+              grow={FOCUS_RING_GAP_PX * unit}
+              fill="none"
+              stroke={colors.accentHex}
+              strokeWidth={HALO_WIDTH_PX * unit}
+              opacity={0.24}
+              data-testid="map-node-focus-halo"
+            />
+            <NodeOutline
+              node={layoutNode}
+              corner={corner}
+              grow={FOCUS_RING_GAP_PX * unit}
+              fill="none"
+              stroke={palette.accent}
+              strokeWidth={2 * unit}
+            />
+          </>
         ) : null}
         {isKeyboardFocused ? (
-          <rect
-            x={-halfW - FOCUS_HALO_STROKE_EXPAND_PX - 3}
-            y={-halfH - FOCUS_HALO_STROKE_EXPAND_PX - 3}
-            width={layoutNode.width + (FOCUS_HALO_STROKE_EXPAND_PX + 3) * 2}
-            height={layoutNode.height + (FOCUS_HALO_STROKE_EXPAND_PX + 3) * 2}
-            rx={CAPSULE_CORNER_RADIUS_PX + FOCUS_HALO_STROKE_EXPAND_PX + 3}
+          <NodeOutline
+            node={layoutNode}
+            corner={corner}
+            grow={(FOCUS_RING_GAP_PX + 4) * unit}
             fill="none"
             stroke={palette.accent}
-            strokeWidth={2.5}
-            strokeDasharray="6 3"
+            strokeWidth={2.5 * unit}
+            strokeDasharray={`${6 * unit} ${3 * unit}`}
             data-testid="map-node-keyboard-ring"
           />
         ) : null}
-        <rect
-          x={-halfW}
-          y={-halfH}
-          width={layoutNode.width}
-          height={layoutNode.height}
-          rx={isOverflow ? halfH : CAPSULE_CORNER_RADIUS_PX}
+        <NodeOutline
+          node={layoutNode}
+          corner={corner}
           fill={colors.fillHex}
           stroke={colors.borderHex}
-          strokeWidth={strokeWidth}
-          strokeDasharray={isOverflow ? '4 3' : undefined}
+          strokeWidth={(visibleNode.isOnFocusPath ? 2 : 1.5) * unit}
+          strokeDasharray={isOverflow ? `${4 * unit} ${3 * unit}` : undefined}
           data-testid="map-node-shape"
         />
-        {hasStatus ? (
+        {status !== 'none' ? (
           <StatusGlyph
-            status={status as Exclude<NodeStatus, 'none'>}
-            color={statusColor}
-            cx={-halfW + CAPSULE_LEFT_PAD_PX + CAPSULE_STATUS_GLYPH_OFFSET_X_PX}
+            status={status}
+            color={palette.status[status]}
+            discColor={palette.bg}
+            cx={statusX}
             cy={0}
+            unit={unit}
           />
         ) : null}
         {layoutNode.labelVisible ? (
           <text
             x={textX}
-            y={0}
-            textAnchor={hasStatus ? 'start' : 'middle'}
-            dominantBaseline="central"
-            fill={isOverflow ? palette.fgMuted : colors.textHex}
+            y={outside ? label.y - layoutNode.y + label.height * 0.72 : 0}
+            textAnchor={!isCircle && status !== 'none' ? 'start' : 'middle'}
+            dominantBaseline={outside ? 'auto' : 'central'}
+            fill={isOverflow ? palette.fgMuted : outside ? palette.fg : colors.textHex}
             fontSize={layoutNode.modelFontPx}
-            fontWeight={fontWeight}
-            fontFamily={fontFamily}
+            fontWeight={titleWeight}
+            fontFamily={fonts.family}
+            {...(outside
+              ? {
+                  paintOrder: 'stroke',
+                  stroke: palette.bg,
+                  strokeWidth: 5 * unit,
+                  strokeLinejoin: 'round' as const,
+                }
+              : {})}
             data-testid="map-node-label"
           >
             {titleText}
             {badgeSuffix ? (
-              <tspan fontSize={badgeFontPx} fill={palette.fgMuted}>
+              <tspan
+                fontSize={badgeFontPx}
+                fontWeight={fonts.weight}
+                fill={outside ? palette.fgMuted : colors.mutedHex}
+              >
                 {badgeSuffix}
               </tspan>
             ) : null}

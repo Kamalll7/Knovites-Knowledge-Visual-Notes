@@ -6,6 +6,8 @@ import {
   type MapLayoutResult,
 } from '@/domain/layout'
 
+import { mapNodeUnit } from '@/features/map/map-node-unit'
+
 export type MapEdgeOrientation = 'radial' | 'horizontal'
 
 /**
@@ -15,14 +17,17 @@ export type MapEdgeOrientation = 'radial' | 'horizontal'
  */
 export const WIDE_FAN_FADE_THRESHOLD = HORIZONTAL_WIDE_FAN_FADE_THRESHOLD
 
+/** How far a radial line bows outward, as a part of its length. */
+const RADIAL_BEND = 0.12
+
 /** Horizontal cubic Bezier control-point tension (`0.5` matches `d3.linkHorizontal`). */
 export const HORIZONTAL_BEZIER_TENSION = 0.5
 
 /** Edge opacity tokens (`FR-MAP-09`, `T3.5-fix`: normal raised to 0.48 for legibility). */
 export const EDGE_OPACITY = Object.freeze({
   focus: 0.96,
-  normal: 0.48,
-  halo: 0.22,
+  normal: 0.6,
+  halo: 0.26,
   wideFanBaseStart: 0.08,
 } as const)
 
@@ -34,11 +39,10 @@ export const WIDE_FAN_FADE_STOP_OFFSET = 0.28
 
 /** Tapered stroke-width constants aligned with Spike S3 (`radial-layout.ts:420`). */
 export const EDGE_STROKE = Object.freeze({
-  baseWidthPx: 3.4,
-  depthStepPx: 0.45,
-  minWidthPx: 1.25,
-  focusBoostPx: 1.1,
-  haloExtraWidthPx: 7,
+  /** By depth of the lower node: limbs, branches, twigs. */
+  widthsPx: [6, 3.2, 2],
+  focusBoostPx: 1,
+  haloExtraWidthPx: 9,
 } as const)
 
 export interface EdgeControlPoints {
@@ -95,14 +99,23 @@ export function computeEdgeControlPoints(
     return { sx, sy, cx1: midX, cy1: sy, cx2: midX, cy2: ty, tx, ty }
   }
 
+  // Leaves the parent a little outward from the center, then runs straight to the child: one soft
+  // bend, never an S.
+  const dx = tx - sx
+  const dy = ty - sy
+  const length = Math.hypot(dx, dy)
   const rSrc = Math.hypot(sx, sy)
-  const rDst = Math.hypot(tx, ty)
-  const rMid = (rSrc + rDst) * 0.5
-  const cx1 = rSrc > 1e-3 ? (sx / rSrc) * rMid : sx + (tx - sx) * 0.5
-  const cy1 = rSrc > 1e-3 ? (sy / rSrc) * rMid : sy + (ty - sy) * 0.5
-  const cx2 = rDst > 1e-3 ? (tx / rDst) * rMid : sx + (tx - sx) * 0.5
-  const cy2 = rDst > 1e-3 ? (ty / rDst) * rMid : sy + (ty - sy) * 0.5
-  return { sx, sy, cx1, cy1, cx2, cy2, tx, ty }
+  const outward = rSrc > 1e-3 ? (length * RADIAL_BEND) / rSrc : 0
+  return {
+    sx,
+    sy,
+    cx1: sx + dx * 0.3 + sx * outward,
+    cy1: sy + dy * 0.3 + sy * outward,
+    cx2: sx + dx * 0.68,
+    cy2: sy + dy * 0.68,
+    tx,
+    ty,
+  }
 }
 
 /** Formats cubic Bezier control points into an SVG `<path d="...">` string. */
@@ -413,11 +426,11 @@ export function buildRenderedMapEdges(
     const isOnFocusPath = Boolean(srcVisible?.isOnFocusPath && dstVisible?.isOnFocusPath)
     const srcDepth = layout.nodes[edge.sourceId]?.depth ?? srcVisible?.depth ?? 0
     const dstDepth = layout.nodes[edge.targetId]?.depth ?? dstVisible?.depth ?? 1
-    const baseStroke = Math.max(
-      EDGE_STROKE.minWidthPx,
-      EDGE_STROKE.baseWidthPx - dstDepth * EDGE_STROKE.depthStepPx,
-    )
-    const strokeWidth = isOnFocusPath ? baseStroke + EDGE_STROKE.focusBoostPx : baseStroke
+    const widths = EDGE_STROKE.widthsPx
+    const baseStroke = widths[Math.min(widths.length, Math.max(1, dstDepth)) - 1]!
+    const strokeWidth =
+      (isOnFocusPath ? baseStroke + EDGE_STROKE.focusBoostPx : baseStroke) *
+      (srcNode ? Math.sqrt(mapNodeUnit(srcNode)) : 1)
     const opacity = isOnFocusPath ? EDGE_OPACITY.focus : EDGE_OPACITY.normal
 
     const sourceFanCount = hasHorizontalFanMetadata(edge)

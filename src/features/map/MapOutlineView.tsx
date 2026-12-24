@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Home } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { NodeStatus } from '@/domain/schema'
 import type { TreeState } from '@/domain/tree'
@@ -9,7 +9,12 @@ import {
   flattenOutlineRows,
   resolveOutlineKeyCommand,
 } from '@/features/map/map-outline'
+import { NodeChip } from '@/ui/components/node-chip'
+import { branchColorOf } from '@/ui/lib/branch-color'
+import { en } from '@/i18n/en'
 import { cn } from '@/ui/lib/utils'
+
+const INDENT_PX = 22
 
 const STATUS_LABELS: Readonly<Record<Exclude<NodeStatus, 'none'>, string>> = {
   learning: 'Learning',
@@ -104,31 +109,30 @@ export function MapOutlineView({
   return (
     <div
       data-testid="map-outline-view"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-4 py-4"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-4 py-6"
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
-          <div className="flex items-center gap-2">
-            <h1 className="text-sm font-semibold text-foreground">Outline</h1>
-            <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-1">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl font-bold text-foreground">{en.map.viewOutline}</h1>
+            <span className="text-sm text-muted-foreground">
               {totalNodes} {totalNodes === 1 ? 'node' : 'nodes'}
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            ↑↓ navigate · ←→ collapse/expand · Enter open
-          </p>
+          <p className="text-xs text-muted-foreground">{en.map.outlineHint}</p>
         </div>
 
         <ul
           role="tree"
           aria-label="Knowledge tree outline"
           data-testid="map-outline-tree"
-          className="space-y-0.5 pb-6"
+          className="pb-8"
         >
           {rows.map((row, index) => {
             const isSelected = row.id === focusId
             const isTabStop = isSelected || (!hasVisibleFocusedRow && index === 0)
             const statusColor = row.status !== 'none' ? palette.status[row.status] : null
+            const branch = branchColorOf(tree, row.id)
             const statusLabel = row.status !== 'none' ? STATUS_LABELS[row.status] : null
 
             return (
@@ -147,7 +151,7 @@ export function MapOutlineView({
                   tabIndex={isTabStop ? 0 : -1}
                   data-testid="outline-item"
                   data-node-id={row.id}
-                  style={{ paddingLeft: `${(row.level - 1) * 20 + 8}px` }}
+                  style={{ paddingLeft: `${(row.level - 1) * INDENT_PX + 8}px` }}
                   onClick={() => {
                     onSelectNode(row.id)
                     focusRowDom(row.id)
@@ -155,13 +159,25 @@ export function MapOutlineView({
                   onDoubleClick={() => onOpenNode(row.id)}
                   onKeyDown={(e) => handleRowKeyDown(e, row.id)}
                   className={cn(
-                    'flex min-h-9 cursor-pointer items-center gap-2 rounded-md pr-3 text-sm transition-colors outline-none',
+                    'relative flex min-h-9 cursor-pointer items-center gap-2 rounded-sm pr-3 text-[15px] transition-colors duration-100 outline-none',
                     'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                     isSelected
-                      ? 'bg-secondary font-medium text-foreground ring-1 ring-primary/40'
+                      ? 'bg-secondary text-foreground'
                       : 'text-foreground/90 hover:bg-muted/70',
                   )}
                 >
+                  {/* One line per level above, in the color of the branch, like the map. */}
+                  {Array.from({ length: Math.max(0, row.level - 2) }, (_, depth) => (
+                    <span
+                      key={depth}
+                      aria-hidden="true"
+                      className="absolute inset-y-0 w-0.5 opacity-45"
+                      style={{
+                        left: `${(depth + 1) * INDENT_PX + 17}px`,
+                        backgroundColor: branch ?? undefined,
+                      }}
+                    />
+                  ))}
                   {row.hasChildren ? (
                     <button
                       type="button"
@@ -174,56 +190,54 @@ export function MapOutlineView({
                       }}
                       className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground"
                     >
-                      {row.isExpanded ? (
-                        <ChevronDown className="size-3.5" aria-hidden="true" />
-                      ) : (
-                        <ChevronRight className="size-3.5" aria-hidden="true" />
-                      )}
+                      <ChevronRight
+                        className={cn(
+                          'size-4 transition-transform duration-(--duration-micro) ease-(--ease-out)',
+                          row.isExpanded && 'rotate-90',
+                        )}
+                        aria-hidden="true"
+                      />
                     </button>
                   ) : (
                     <span className="inline-block size-5 shrink-0" aria-hidden="true" />
                   )}
 
-                  {row.isRoot ? (
-                    <Home className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                  ) : statusColor ? (
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: statusColor }}
-                      aria-hidden="true"
-                    />
+                  {row.isRoot || row.level === 2 ? (
+                    <span className="min-w-0 flex-1 truncate">
+                      <NodeChip title={row.title} color={branch} />
+                    </span>
                   ) : (
-                    <span
-                      className="size-2 shrink-0 rounded-full border border-border"
-                      aria-hidden="true"
-                    />
+                    <span className="min-w-0 flex-1 truncate">{row.title}</span>
                   )}
-
-                  <span className="min-w-0 flex-1 truncate">{row.title}</span>
 
                   {row.descendantCount > 0 ? (
                     <span
-                      className="shrink-0 font-mono text-[11px] text-muted-foreground"
+                      className="shrink-0 text-xs text-muted-foreground tabular-nums"
                       aria-label={`${row.descendantCount} descendants`}
                     >
-                      · {row.descendantCount}
+                      {row.descendantCount}
                     </span>
                   ) : null}
 
                   {statusLabel ? (
-                    <span className="hidden shrink-0 rounded border border-border bg-card px-1.5 py-0.5 text-[11px] text-muted-foreground sm:inline">
+                    <span
+                      className="hidden w-20 shrink-0 text-right text-xs sm:inline"
+                      style={{ color: statusColor ?? undefined }}
+                    >
                       {statusLabel}
                     </span>
-                  ) : null}
+                  ) : (
+                    <span className="hidden w-20 shrink-0 sm:inline" aria-hidden="true" />
+                  )}
 
                   {row.type ? (
-                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    <span className="w-20 shrink-0 text-right text-xs text-muted-foreground capitalize">
                       {row.type}
                     </span>
                   ) : null}
 
                   {row.isLocked ? (
-                    <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-500">
+                    <span className="shrink-0 rounded-[6px] bg-(--status-learning-bg) px-1.5 py-0.5 text-xs text-(--status-learning)">
                       Read-only
                     </span>
                   ) : null}

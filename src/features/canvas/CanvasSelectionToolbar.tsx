@@ -110,7 +110,7 @@ function StylePicker({
               title={en.canvas.selection.tokens[token]}
               onClick={() => onPick(token)}
               className={cn(
-                'flex flex-col items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground',
+                'flex flex-col items-center gap-1 rounded-sm px-1.5 py-1 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground',
                 value === token && 'bg-muted text-foreground ring-1 ring-primary',
               )}
             >
@@ -165,7 +165,7 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
       aria-label={en.canvas.selection.toolbarLabel}
       data-testid="canvas-selection-toolbar"
       data-selected-count={selected.length}
-      className="pointer-events-auto absolute top-3 left-1/2 z-20 flex w-max max-w-[calc(100%-15rem)] -translate-x-1/2 flex-wrap items-center gap-0.5 rounded-lg border border-border bg-card/95 p-1 shadow-md backdrop-blur-sm"
+      className="pointer-events-auto absolute top-3 left-1/2 z-20 flex w-max max-w-[calc(100%-15rem)] -translate-x-1/2 flex-wrap items-center gap-0.5 rounded-md border border-border bg-card p-1 shadow-(--shadow-raised)"
     >
       <span className="px-2 text-xs font-medium text-muted-foreground tabular-nums">
         {en.canvas.selection.count(selected.length)}
@@ -213,14 +213,14 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
                 title={label}
                 aria-pressed={active}
                 onClick={() => onToggleMark(mark)}
-                className={cn(active && 'bg-primary/15 text-primary hover:bg-primary/20')}
+                className={cn(active && 'bg-(--marker) hover:bg-(--marker)')}
               >
                 <Icon aria-hidden="true" />
               </Button>
             )
           })}
           {scaled ? (
-            <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-md bg-secondary pl-2 text-xs">
+            <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-sm bg-secondary pl-2 text-xs">
               <span data-testid="canvas-scale-badge" className="font-mono tabular-nums">
                 {formatScale(scaled.textScale ?? 1)}
               </span>
@@ -232,7 +232,7 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
                 aria-label={en.canvas.selection.resetScale}
                 title={en.canvas.selection.resetScale}
                 onClick={onResetScale}
-                className="h-6 px-1.5 font-mono text-xs"
+                className="h-6 px-1.5 text-xs tabular-nums"
               >
                 1×
               </Button>

@@ -1,35 +1,31 @@
-import { ChevronRight, Home } from 'lucide-react'
-import { VIRTUAL_ROOT_ID } from '@/domain/tree'
+import { Home } from 'lucide-react'
+import { VIRTUAL_ROOT_ID, type TreeState } from '@/domain/tree'
 import type { BreadcrumbItem } from '@/features/map/map-breadcrumb'
-import { cn } from '@/ui/lib/utils'
+import { en } from '@/i18n/en'
+import { NodeChip } from '@/ui/components/node-chip'
+import { TrailSeparator } from '@/ui/components/trail-separator'
+import { branchColorOf } from '@/ui/lib/branch-color'
 
 export interface MapBreadcrumbProps {
+  readonly tree: TreeState
   readonly items: readonly BreadcrumbItem[]
   readonly onSelectNode: (nodeId: string) => void
 }
 
-/**
- * Clickable breadcrumb path (`Home > ... > Focused`) rendered in the top map bar outside `<svg>`
- * so it never overlaps map nodes (`FR-MAP-07`, `FR-MAP-11`).
- */
-export function MapBreadcrumb({ items, onSelectNode }: MapBreadcrumbProps) {
+/** Way from Home to the focused node, in the top bar (`FR-MAP-07`, `FR-MAP-11`). */
+export function MapBreadcrumb({ tree, items, onSelectNode }: MapBreadcrumbProps) {
   return (
     <nav
-      aria-label="Map breadcrumb"
+      aria-label={en.map.breadcrumb}
       data-testid="map-breadcrumb"
-      className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5"
+      className="min-w-max flex-1 sm:min-w-0"
     >
-      <ol className="flex min-w-0 items-center gap-0.5">
-        {items.map((item, idx) => {
-          const isRoot = item.id === VIRTUAL_ROOT_ID
+      <ol className="flex min-w-0 flex-wrap items-center">
+        {items.map((item, index) => {
+          const color = branchColorOf(tree, item.id)
           return (
-            <li key={item.id} className="flex min-w-0 items-center gap-0.5">
-              {idx > 0 ? (
-                <ChevronRight
-                  className="size-3.5 shrink-0 text-muted-foreground/70"
-                  aria-hidden="true"
-                />
-              ) : null}
+            <li key={item.id} className="flex min-w-0 items-center">
+              {index > 0 ? <TrailSeparator color={color} /> : null}
               <button
                 type="button"
                 title={item.title}
@@ -37,15 +33,16 @@ export function MapBreadcrumb({ items, onSelectNode }: MapBreadcrumbProps) {
                 data-testid="map-breadcrumb-item"
                 data-node-id={item.id}
                 onClick={() => onSelectNode(item.id)}
-                className={cn(
-                  'inline-flex max-w-[11rem] items-center gap-1 rounded px-1.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
-                  item.isCurrent
-                    ? 'bg-secondary font-semibold text-foreground'
-                    : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-                )}
+                className="inline-flex min-w-0 items-center rounded-full transition-opacity duration-100 outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                {isRoot ? <Home className="size-3 shrink-0" aria-hidden="true" /> : null}
-                <span className="truncate">{item.title}</span>
+                {item.id === VIRTUAL_ROOT_ID ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-semibold text-foreground">
+                    <Home className="size-3.5" aria-hidden="true" />
+                    {item.title}
+                  </span>
+                ) : (
+                  <NodeChip title={item.title} color={color} quiet={!item.isCurrent} />
+                )}
               </button>
             </li>
           )

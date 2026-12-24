@@ -55,7 +55,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <section
         role="alert"
-        className="mx-auto my-12 max-w-lg rounded-lg border border-destructive/40 bg-card p-6 text-card-foreground shadow-sm"
+        className="mx-auto my-12 max-w-lg rounded-lg border border-destructive/40 bg-card p-6 text-card-foreground"
       >
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />

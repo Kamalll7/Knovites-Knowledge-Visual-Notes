@@ -95,14 +95,14 @@ function MoveNodeDialogBody({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter destination..."
-            className="h-8 w-full rounded-md border border-input bg-background pr-2.5 pl-8 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-8 w-full rounded-sm border border-input bg-background pr-2.5 pl-8 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           />
         </div>
 
         <div
           role="listbox"
           aria-label="Destination nodes"
-          className="max-h-60 space-y-0.5 overflow-y-auto rounded-md border border-border bg-background/60 p-1"
+          className="max-h-60 space-y-0.5 overflow-y-auto rounded-sm border border-border bg-background/60 p-1"
         >
           {options.length === 0 ? (
             <p className="px-2 py-4 text-center text-xs text-muted-foreground">
@@ -127,7 +127,7 @@ function MoveNodeDialogBody({
                   }}
                   style={{ paddingLeft: `${8 + Math.min(opt.depth, 6) * 14}px` }}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-left text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     opt.disabled
                       ? 'cursor-not-allowed text-muted-foreground/55'
                       : isSelected
@@ -143,7 +143,7 @@ function MoveNodeDialogBody({
                     <span className="truncate">{opt.title}</span>
                   </span>
                   {opt.disabled && opt.disabledReason ? (
-                    <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    <span className="shrink-0 rounded-[6px] bg-muted/60 px-1.5 py-0.5 text-xs text-muted-foreground">
                       {BLOCK_REASON_LABELS[opt.disabledReason]}
                     </span>
                   ) : null}

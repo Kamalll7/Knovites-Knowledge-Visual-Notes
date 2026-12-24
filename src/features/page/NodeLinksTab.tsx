@@ -24,7 +24,7 @@ import { useReturnFocus } from '@/ui/lib/use-return-focus'
 import { cn } from '@/ui/lib/utils'
 
 const FIELD_CLASS =
-  'h-8 w-full rounded-md border border-input bg-background px-2 text-[13px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
+  'h-8 w-full rounded-sm border border-input bg-background px-2 text-[13px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
 
 /** Rows offered before anything is typed. */
 const UNFILTERED_LIMIT = 50
@@ -108,7 +108,7 @@ function AddLinkForm({
         <div
           role="radiogroup"
           aria-label={en.nodePage.linkTargets}
-          className="max-h-56 space-y-0.5 overflow-y-auto rounded-md border border-border bg-background/60 p-1"
+          className="max-h-56 space-y-0.5 overflow-y-auto rounded-sm border border-border bg-background/60 p-1"
         >
           {options.length === 0 ? (
             <p className="px-2 py-4 text-center text-xs text-muted-foreground">
@@ -120,7 +120,7 @@ function AddLinkForm({
                 key={id}
                 data-testid="add-link-option"
                 className={cn(
-                  'flex cursor-pointer flex-col rounded px-2 py-1.5 text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                  'flex cursor-pointer flex-col rounded-[6px] px-2 py-1.5 text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring',
                   id === selected
                     ? 'bg-primary/20 ring-1 ring-primary/60'
                     : 'text-foreground hover:bg-muted/70',
@@ -137,7 +137,7 @@ function AddLinkForm({
                   }}
                 />
                 <span className="truncate font-medium text-foreground">{titleOf(tree, id)}</span>
-                <span className="truncate text-[11px] text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   {pathOf(tree, id, homeTitle)}
                 </span>
               </label>
@@ -173,7 +173,7 @@ function AddLinkForm({
 }
 
 function SectionTitle({ children }: { readonly children: string }) {
-  return <h2 className="text-[11px] font-semibold text-foreground">{children}</h2>
+  return <h2 className="text-xs font-semibold text-foreground">{children}</h2>
 }
 
 /** Outgoing links, broken links, and backlinks (`FR-LNK-01` to `FR-LNK-03`). */
@@ -220,7 +220,7 @@ export function LinksTab({
                 <li
                   key={`${link.to}:${link.label ?? ''}`}
                   data-testid={broken ? 'node-page-link-broken' : 'node-page-link'}
-                  className="group flex items-center rounded-md pr-1 hover:bg-muted"
+                  className="group flex items-center rounded-sm pr-1 hover:bg-muted"
                 >
                   {broken ? (
                     <span
@@ -230,7 +230,7 @@ export function LinksTab({
                       <Link2Off className="size-3.5 shrink-0" aria-hidden="true" />
                       <span className="min-w-0">
                         <span className="block truncate text-[13px] line-through">{title}</span>
-                        <span className="block truncate text-[11px]">{link.label ?? link.to}</span>
+                        <span className="block truncate text-xs">{link.label ?? link.to}</span>
                       </span>
                     </span>
                   ) : (
@@ -241,7 +241,7 @@ export function LinksTab({
                     >
                       <span className="block truncate text-[13px] text-foreground">{title}</span>
                       {link.label ? (
-                        <span className="block truncate text-[11px]">{link.label}</span>
+                        <span className="block truncate text-xs">{link.label}</span>
                       ) : null}
                     </Link>
                   )}
@@ -291,12 +291,12 @@ export function LinksTab({
               <Link
                 to={getPageRouteForNode(sourceId)}
                 title={isVirtualRootId(sourceId) ? homeTitle : pathOf(tree, sourceId, homeTitle)}
-                className="block rounded-md px-1.5 py-1.5 hover:bg-muted"
+                className="block rounded-sm px-1.5 py-1.5 hover:bg-muted"
               >
                 <span className="block truncate text-[13px] text-foreground">
                   {isVirtualRootId(sourceId) ? homeTitle : titleOf(tree, sourceId)}
                 </span>
-                {label ? <span className="block truncate text-[11px]">{label}</span> : null}
+                {label ? <span className="block truncate text-xs">{label}</span> : null}
               </Link>
             </li>
           ))}

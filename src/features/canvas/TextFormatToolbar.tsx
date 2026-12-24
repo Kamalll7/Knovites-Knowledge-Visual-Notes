@@ -87,8 +87,8 @@ function ToolButton({
       onMouseDown={keepEditorFocus}
       onClick={onClick}
       className={cn(
-        'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-foreground/85 hover:bg-muted hover:text-foreground [&_svg]:size-3.5',
-        active && 'bg-primary/15 text-primary hover:bg-primary/20',
+        'inline-flex size-7 shrink-0 items-center justify-center rounded-sm text-foreground/85 hover:bg-muted hover:text-foreground [&_svg]:size-3.5',
+        active && 'bg-(--marker) hover:bg-(--marker)',
       )}
     >
       {children}
@@ -224,7 +224,7 @@ function LinkEditor({
           setError(false)
         }}
         placeholder="https://"
-        className="h-8 rounded-md border border-border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="h-8 rounded-sm border border-border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
       {error ? (
         <p role="alert" className="text-xs text-destructive">
@@ -238,14 +238,14 @@ function LinkEditor({
             editor.chain().focus().extendMarkRange('link').unsetLink().run()
             onDone()
           }}
-          className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted"
+          className="h-7 rounded-sm px-2 text-xs text-muted-foreground hover:bg-muted"
         >
           {en.canvas.format.linkRemove}
         </button>
         <button
           type="submit"
           data-testid="canvas-link-apply"
-          className="h-7 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/85"
+          className="h-7 rounded-sm bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/85"
         >
           {en.canvas.format.linkApply}
         </button>
@@ -255,7 +255,7 @@ function LinkEditor({
 }
 
 const SELECT_CLASS =
-  'h-7 shrink-0 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-foreground hover:bg-muted focus-visible:border-ring focus-visible:outline-none'
+  'h-7 shrink-0 rounded-sm border border-transparent bg-transparent px-1.5 text-xs text-foreground hover:bg-muted focus-visible:border-ring focus-visible:outline-none'
 
 export interface TextFormatToolbarProps {
   readonly editor: Editor
@@ -292,7 +292,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
       role="toolbar"
       aria-label={en.canvas.format.toolbarLabel}
       data-testid="canvas-format-toolbar"
-      className="flex h-10 items-center gap-0.5 rounded-lg border border-border bg-card/95 px-1 shadow-lg backdrop-blur-sm"
+      className="flex h-10 items-center gap-0.5 rounded-md border border-border bg-card px-1 shadow-(--shadow-raised)"
     >
       <select
         aria-label={en.canvas.format.font}
@@ -344,7 +344,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
         <span
           data-testid="canvas-format-size-effective"
           title={en.canvas.format.effectiveSize}
-          className="px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
+          className="px-1 text-xs text-muted-foreground tabular-nums"
         >
           {`${sizePx}px ×${Number(textScale.toFixed(2))}`}
         </span>
@@ -418,7 +418,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
             aria-label={en.canvas.format.textColor}
             data-testid="canvas-format-color"
             onMouseDown={keepEditorFocus}
-            className="inline-flex size-7 shrink-0 flex-col items-center justify-center rounded-md hover:bg-muted [&_svg]:size-3.5"
+            className="inline-flex size-7 shrink-0 flex-col items-center justify-center rounded-sm hover:bg-muted [&_svg]:size-3.5"
           >
             <Baseline />
             <span
@@ -445,7 +445,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
                 aria-pressed={state.color === null}
                 onMouseDown={keepEditorFocus}
                 onClick={() => chain().unsetColor().run()}
-                className="rounded-md p-1 hover:bg-muted"
+                className="rounded-sm p-1 hover:bg-muted"
               >
                 <TokenSwatch cssVar="var(--fg)" />
               </button>
@@ -460,7 +460,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
                   onMouseDown={keepEditorFocus}
                   onClick={() => chain().setColor(token).run()}
                   className={cn(
-                    'rounded-md p-1 hover:bg-muted',
+                    'rounded-sm p-1 hover:bg-muted',
                     state.color === token && 'ring-1 ring-primary',
                   )}
                 >
@@ -480,8 +480,8 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
             data-testid="canvas-format-highlight"
             onMouseDown={keepEditorFocus}
             className={cn(
-              'inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-muted [&_svg]:size-3.5',
-              state.highlight && 'bg-primary/15 text-primary',
+              'inline-flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-muted [&_svg]:size-3.5',
+              state.highlight && 'bg-(--marker) text-foreground',
             )}
           >
             <Highlighter />
@@ -501,7 +501,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
                 title={en.canvas.selection.tokens.none}
                 onMouseDown={keepEditorFocus}
                 onClick={() => chain().unsetHighlight().run()}
-                className="rounded-md p-1 hover:bg-muted"
+                className="rounded-sm p-1 hover:bg-muted"
               >
                 <TokenSwatch none />
               </button>
@@ -516,7 +516,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
                   onMouseDown={keepEditorFocus}
                   onClick={() => chain().setHighlight({ color: token }).run()}
                   className={cn(
-                    'rounded-md p-1 hover:bg-muted',
+                    'rounded-sm p-1 hover:bg-muted',
                     state.highlight === token && 'ring-1 ring-primary',
                   )}
                 >
@@ -615,8 +615,8 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
             data-testid="canvas-format-link"
             onMouseDown={keepEditorFocus}
             className={cn(
-              'inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-muted [&_svg]:size-3.5',
-              state.link && 'bg-primary/15 text-primary',
+              'inline-flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-muted [&_svg]:size-3.5',
+              state.link && 'bg-(--marker) text-foreground',
             )}
           >
             <LinkIcon />

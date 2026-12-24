@@ -173,7 +173,7 @@ describe('MapBreadcrumb & useMapKeyboard [T3.7, FR-MAP-07, FR-MAP-11]', () => {
     expect(trail[trail.length - 1]?.isCurrent).toBe(true)
 
     const onSelect = vi.fn()
-    render(<MapBreadcrumb items={trail} onSelectNode={onSelect} />)
+    render(<MapBreadcrumb tree={tree} items={trail} onSelectNode={onSelect} />)
 
     const buttons = screen.getAllByTestId('map-breadcrumb-item')
     expect(buttons).toHaveLength(4)

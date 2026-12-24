@@ -71,7 +71,7 @@ export function SyncPanel({ onClose, onReviewConflicts, onChangeToken }: SyncPan
         {problem ? (
           <div
             role="alert"
-            className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+            className="space-y-2 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm"
           >
             <p>{en.sync.problem[problem.kind]}</p>
             {problem.retryAt !== null ? (
@@ -115,7 +115,7 @@ export function SyncPanel({ onClose, onReviewConflicts, onChangeToken }: SyncPan
           {notices.length > 0 ? (
             <ul className="space-y-1.5 text-xs">
               {notices.map((notice) => (
-                <li key={notice.path} className="rounded-md border border-(--warning)/40 p-2">
+                <li key={notice.path} className="rounded-sm border border-(--warning)/40 p-2">
                   <span className="font-mono break-all">{notice.path}</span>
                   <p className="text-(--warning)">{en.sync.notice[notice.reason]}</p>
                 </li>

@@ -15,6 +15,8 @@ import { VIRTUAL_ROOT_ID, ancestorTitles, isVirtualRootId } from '@/domain/tree'
 import { MAP_PATH, resolveOpenPageId } from '@/features/search/palette-context'
 import { en } from '@/i18n/en'
 import { useReturnFocus } from '@/ui/lib/use-return-focus'
+import { NodeChip } from '@/ui/components/node-chip'
+import { branchColorOf } from '@/ui/lib/branch-color'
 import { cn } from '@/ui/lib/utils'
 
 interface PaletteCommand {
@@ -245,7 +247,7 @@ function PaletteBody({
   const newNode = mode === 'new-node'
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-border px-3">
+      <div className="flex items-center gap-3 border-b border-border px-4">
         {newNode ? (
           <button
             type="button"
@@ -281,7 +283,7 @@ function PaletteBody({
             setError(null)
           }}
           onKeyDown={handleKeyDown}
-          className="h-12 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          className="h-14 min-w-0 flex-1 bg-transparent text-lg text-foreground outline-none placeholder:text-muted-foreground"
         />
       </div>
 
@@ -325,8 +327,8 @@ function PaletteBody({
               onClick: (event: MouseEvent) => activate(item, event.altKey),
             }
             const className = cn(
-              'cursor-pointer rounded-md px-2 py-1.5',
-              index === active && 'bg-primary/15 ring-1 ring-primary/40',
+              'cursor-pointer rounded-sm px-2.5 py-2',
+              index === active && 'bg-secondary',
             )
             if (item.kind === 'command') {
               const { label, unavailable } = item.command
@@ -338,13 +340,13 @@ function PaletteBody({
                   aria-disabled={unavailable !== undefined}
                   className={cn(
                     className,
-                    'flex items-center justify-between gap-2 text-[13px] text-foreground',
+                    'flex items-center justify-between gap-2 text-sm text-foreground',
                     unavailable && 'cursor-default text-muted-foreground',
                     index === nodeItems.length && index > 0 && 'mt-2',
                   )}
                 >
                   <span>{label}</span>
-                  {unavailable ? <span className="text-[11px]">{unavailable}</span> : null}
+                  {unavailable ? <span className="text-xs">{unavailable}</span> : null}
                 </div>
               )
             }
@@ -353,16 +355,18 @@ function PaletteBody({
             return (
               <div key={item.id} {...common} data-testid="palette-node" className={className}>
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 truncate text-[13px] font-medium text-foreground">
-                    {titleOf(id)}
-                  </span>
+                  <NodeChip
+                    title={titleOf(id)}
+                    color={branchColorOf(tree, id)}
+                    className="max-w-[60%]"
+                  />
                   {node ? (
-                    <span className="shrink-0 rounded-sm bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {en.nodePage.types[node.meta.type]}
                     </span>
                   ) : null}
                   {node ? (
-                    <span className="min-w-0 flex-1 truncate text-right text-[11px] text-muted-foreground">
+                    <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
                       {pathOf(id)}
                     </span>
                   ) : null}
@@ -370,11 +374,11 @@ function PaletteBody({
                 {snippet ? (
                   <p
                     data-testid="palette-snippet"
-                    className="mt-0.5 truncate text-xs text-muted-foreground"
+                    className="mt-1 truncate px-2.5 text-[13px] text-muted-foreground"
                   >
                     {snippet.map((part, i) =>
                       part.match ? (
-                        <mark key={i} className="bg-transparent font-semibold text-primary">
+                        <mark key={i} className="bg-transparent font-bold text-foreground">
                           {part.text}
                         </mark>
                       ) : (
@@ -389,7 +393,7 @@ function PaletteBody({
         </div>
       )}
 
-      <p className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+      <p className="flex items-center gap-1.5 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
         <CornerDownLeft className="size-3" aria-hidden="true" />
         {newNode ? en.search.hintCreate : onMap ? en.search.hintMap : en.search.hintPage}
       </p>
@@ -427,12 +431,12 @@ export function CommandPalette({
       }}
     >
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px]" />
+        <RadixDialog.Overlay className="ui-overlay fixed inset-0 z-50 bg-(--scrim)" />
         <RadixDialog.Content
           data-testid="command-palette"
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => event.preventDefault()}
-          className="fixed top-[12vh] left-1/2 z-50 w-[min(94vw,38rem)] -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-xl outline-none"
+          className="ui-dialog fixed top-[12vh] left-1/2 z-50 w-[min(94vw,42rem)] -translate-x-1/2 overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-(--shadow-raised) outline-none"
         >
           <RadixDialog.Title className="sr-only">{en.search.label}</RadixDialog.Title>
           <PaletteBody

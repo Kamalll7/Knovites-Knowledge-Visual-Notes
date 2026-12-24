@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { MAP_ROOT_ID, computeRadialLayout, computeVisible } from '@/domain/layout'
 import { buildTree, type TreeBuildEntry } from '@/domain/tree'
-import { MapHudControls } from '@/features/map/MapHudControls'
+import { MapHudControls, MapZoomControls } from '@/features/map/MapHudControls'
 import { MapViewport } from '@/features/map/MapViewport'
 import { MAP_CAPSULE_BOX_CONFIG, createCanvasTextMeasurer } from '@/features/map/map-measure'
 
@@ -71,19 +71,20 @@ describe('MapViewport & MapHudControls [T3.5, FR-MAP-05, FR-MAP-06, FR-MAP-08, F
     const onRecenterFocus = vi.fn()
 
     render(
-      <MapHudControls
-        orientation="radial"
-        zoomScale={1.2}
-        zoomTier={2}
-        onOrientationChange={onOrientationChange}
-        onZoomIn={onZoomIn}
-        onZoomOut={onZoomOut}
-        onFitAll={onFitAll}
-        onRecenterFocus={onRecenterFocus}
-      />,
+      <>
+        <MapHudControls orientation="radial" onOrientationChange={onOrientationChange} />
+        <MapZoomControls
+          zoomScale={1.2}
+          zoomTier={2}
+          onZoomIn={onZoomIn}
+          onZoomOut={onZoomOut}
+          onFitAll={onFitAll}
+          onRecenterFocus={onRecenterFocus}
+        />
+      </>,
     )
 
-    expect(screen.getByTestId('map-zoom-chip').textContent).toBe('120% · T2')
+    expect(screen.getByTestId('map-zoom-chip').textContent).toBe('120%')
     expect(screen.getByTestId('map-orientation-radial')).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByTestId('map-orientation-horizontal'))
     expect(onOrientationChange).toHaveBeenCalledWith('horizontal')

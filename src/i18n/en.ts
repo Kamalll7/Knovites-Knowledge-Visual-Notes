@@ -310,7 +310,24 @@ export const en = {
     demoFailed: 'The demo notes could not be loaded.',
   },
   map: {
+    breadcrumb: 'Map breadcrumb',
+    viewModeLabel: 'Map view mode',
+    viewMap: 'Map',
+    viewOutline: 'Outline',
+    outlineHint: 'Arrow keys move, open, and close. Enter opens the page.',
+    orientationLabel: 'Map layout orientation',
+    radial: 'Radial',
+    horizontal: 'Horizontal',
+    viewportLabel: 'Map viewport controls',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fit: 'Fit',
+    fitLabel: 'Fit map to screen',
+    focus: 'Focus',
+    focusLabel: 'Focus on the current node',
     title: 'Knowledge Map',
+    emptyTitle: 'Draw what you know as one map',
+    createFirst: 'Create first node',
   },
   search: {
     label: 'Search nodes and commands',
@@ -339,6 +356,7 @@ export const en = {
     },
   },
   nodePage: {
+    breadcrumb: 'Node breadcrumb',
     loadFailedTitle: 'This page could not be loaded',
     loadFailedBody:
       'Its content is still on GitHub and could not be downloaded, or this browser could not read it. Nothing was changed.',

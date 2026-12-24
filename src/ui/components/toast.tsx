@@ -8,8 +8,8 @@ export type ToastVariant = 'default' | 'success' | 'warning' | 'error'
 
 const variantStyles: Record<ToastVariant, string> = {
   default: 'border-border bg-card text-card-foreground',
-  success: 'border-emerald-500/40 bg-card text-card-foreground',
-  warning: 'border-amber-500/40 bg-card text-card-foreground',
+  success: 'border-(--success)/50 bg-card text-card-foreground',
+  warning: 'border-(--warning)/50 bg-card text-card-foreground',
   error: 'border-destructive/50 bg-card text-card-foreground',
 }
 
@@ -51,7 +51,7 @@ export function ToastRoot({
   return (
     <RadixToast.Root
       className={cn(
-        'group pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-lg border p-3.5 shadow-lg transition-all',
+        'ui-toast group pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-md border p-3.5 shadow-(--shadow-raised)',
         variantStyles[variant],
         className,
       )}

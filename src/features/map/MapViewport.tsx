@@ -21,7 +21,10 @@ import {
 import type { CrossLinkEdge } from '@/features/map/map-cross-links'
 import { buildRenderedMapEdges, type MapEdgeOrientation } from '@/features/map/map-edge-path'
 import { useMapDragReparent } from '@/features/map/useMapDragReparent'
-import { useMapViewportController } from '@/features/map/useMapViewportController'
+import {
+  useMapViewportController,
+  type MapSemanticZoom,
+} from '@/features/map/useMapViewportController'
 import { en } from '@/i18n/en'
 
 export interface MapViewportHandle {
@@ -50,6 +53,7 @@ export interface MapViewportProps {
   readonly onReparentNode?: (nodeId: string, newParentId: string | null) => void | Promise<void>
   readonly onCreateFirstNode?: () => void
   readonly welcome?: MapWelcome
+  readonly semanticZoom?: MapSemanticZoom
   readonly onScaleTierChange?: (scale: number, tier: ZoomTier) => void
   readonly onFrameSample?: (dtMs: number) => void
   readonly onCameraChange?: (
@@ -80,6 +84,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(funct
     onReparentNode,
     onCreateFirstNode,
     welcome,
+    semanticZoom,
     onScaleTierChange,
     onFrameSample,
     onCameraChange,
@@ -118,6 +123,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(funct
     orientation,
     nonRootCount,
     hudInsets,
+    semanticZoom,
     onScaleTierChange,
     onFrameSample,
     onCameraChange,
@@ -199,6 +205,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(funct
         role="img"
         aria-label={en.map.title}
         data-testid="map-svg"
+        textRendering="geometricPrecision"
         className="absolute inset-0 block h-full w-full cursor-grab select-none active:cursor-grabbing"
         style={{ backgroundColor: palette.bg, touchAction: 'none' }}
       >
