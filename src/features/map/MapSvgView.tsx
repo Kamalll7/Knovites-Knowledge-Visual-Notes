@@ -205,6 +205,7 @@ export function MapSvgView({
         role="img"
         aria-label={en.map.title}
         data-testid="map-svg"
+        textRendering="geometricPrecision"
         viewBox={viewBox}
         preserveAspectRatio="xMidYMid meet"
         className="absolute inset-0 block h-full w-full select-none"

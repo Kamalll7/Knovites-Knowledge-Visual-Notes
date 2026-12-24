@@ -15,6 +15,7 @@ export {
   computeRadialGeometryDiagnostics,
   computeRadialLayout,
   formatLayoutFont,
+  nodeFontWeight,
   resolveScreenZoomTier,
   type BoxBounds,
   type CollisionStats,

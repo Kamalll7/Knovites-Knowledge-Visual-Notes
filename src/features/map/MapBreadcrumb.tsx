@@ -15,7 +15,11 @@ export interface MapBreadcrumbProps {
 /** Way from Home to the focused node, in the top bar (`FR-MAP-07`, `FR-MAP-11`). */
 export function MapBreadcrumb({ tree, items, onSelectNode }: MapBreadcrumbProps) {
   return (
-    <nav aria-label={en.map.breadcrumb} data-testid="map-breadcrumb" className="min-w-0 flex-1">
+    <nav
+      aria-label={en.map.breadcrumb}
+      data-testid="map-breadcrumb"
+      className="min-w-max flex-1 sm:min-w-0"
+    >
       <ol className="flex min-w-0 flex-wrap items-center">
         {items.map((item, index) => {
           const color = branchColorOf(tree, item.id)

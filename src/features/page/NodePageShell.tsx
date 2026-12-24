@@ -219,8 +219,11 @@ export function NodePageShell({
                     </Link>
                   </span>
                 ))}
-                <TrailSeparator color={branch} />
-                <NodeChip title={view.title} color={branch} />
+                {/* The large title right below says the same, so a narrow screen leaves it out. */}
+                <span className="hidden min-w-0 items-center sm:inline-flex">
+                  <TrailSeparator color={branch} />
+                  <NodeChip title={view.title} color={branch} />
+                </span>
               </>
             ) : null}
           </nav>

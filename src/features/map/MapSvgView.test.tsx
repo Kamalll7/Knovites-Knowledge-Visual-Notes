@@ -393,8 +393,7 @@ describe('MapSvgView, MapNodePill, MapEdges [T3.4b, FR-MAP-09, FR-MAP-12]', () =
             const renderedFontPx = Number(labelEl.getAttribute('font-size'))
             const renderedFontWeight = Number(labelEl.getAttribute('font-weight'))
             expect(renderedFontPx).toBe(ln.modelFontPx)
-            // Main topics are bold where that fits; the check below holds for the rendered weight.
-            expect(ln.depth === 1 ? [500, 700] : [500]).toContain(renderedFontWeight)
+            expect(renderedFontWeight).toBe(ln.depth <= 1 ? 700 : 500)
 
             const renderFontCss = `${renderedFontWeight} ${renderedFontPx}px ${MAP_CAPSULE_BOX_CONFIG.fonts.family}`
             const badgeReserve = vn.hiddenCount > 0 ? MAP_CAPSULE_BOX_CONFIG.capsuleMetaWidthPx : 0

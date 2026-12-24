@@ -13,6 +13,8 @@ export interface RadialFontSpec {
   readonly tier2Px: number
   readonly badgePx: number
   readonly weight: number
+  /** Home and the main topics; their capsules are sized for it. */
+  readonly topicWeight: number
 }
 
 /**
@@ -100,6 +102,7 @@ export const DEFAULT_RADIAL_LAYOUT_CONFIG: RadialLayoutConfig = {
     tier2Px: 14,
     badgePx: 11,
     weight: 500,
+    topicWeight: 700,
   },
 }
 
@@ -267,8 +270,20 @@ export interface LayoutPrepared {
 }
 
 /** Formats a CSS-compatible font string passed to `TextMeasurerFn`. */
-export function formatLayoutFont(px: number, fonts: RadialFontSpec): string {
-  return `${fonts.weight} ${px}px ${fonts.family}`
+export function formatLayoutFont(
+  px: number,
+  fonts: RadialFontSpec,
+  weight: number = fonts.weight,
+): string {
+  return `${weight} ${px}px ${fonts.family}`
+}
+
+/** Weight of a node's title: the center of the map is heavier than what grows from it. */
+export function nodeFontWeight(
+  node: { readonly kind: string; readonly depth: number },
+  fonts: RadialFontSpec,
+): number {
+  return node.kind !== 'overflow' && node.depth <= 1 ? fonts.topicWeight : fonts.weight
 }
 
 /**

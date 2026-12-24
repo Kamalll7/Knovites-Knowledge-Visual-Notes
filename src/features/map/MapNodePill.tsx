@@ -1,6 +1,8 @@
 import type { PointerEvent as ReactPointerEvent, SVGProps } from 'react'
 import {
   DEFAULT_RADIAL_LAYOUT_CONFIG,
+  formatLayoutFont,
+  nodeFontWeight,
   type MapLayoutNode,
   type TextMeasurerFn,
   type VisibleMapNode,
@@ -14,7 +16,6 @@ import {
 import { mapNodeUnit } from '@/features/map/map-node-unit'
 
 /** Measures at the base label size; every node multiplies them by its own unit. */
-const TOPIC_WEIGHT = 700
 const CORNER_RADIUS_PX = 11
 const HALO_WIDTH_PX = 9
 const FOCUS_RING_GAP_PX = 5
@@ -174,17 +175,9 @@ export function MapNodePill({
   const label = layoutNode.labelBox
   const outside = isCircle && label !== null
 
+  const titleWeight = nodeFontWeight(layoutNode, fonts)
   const widthOf = (text: string, px: number, weight: number) =>
-    measureText ? measureText(text, `${weight} ${px}px ${fonts.family}`) : 0
-  const contentWidth = (weight: number) =>
-    widthOf(titleText, layoutNode.modelFontPx, weight) +
-    (badgeSuffix ? widthOf(badgeSuffix, badgeFontPx, fonts.weight) : 0) +
-    (status === 'none' ? 20 : STATUS_TITLE_X_PX + 10) * unit
-  // The layout was measured with the normal weight; a long topic keeps it rather than spill out.
-  const titleWeight =
-    isTopic && (isCircle || contentWidth(TOPIC_WEIGHT) <= layoutNode.width)
-      ? TOPIC_WEIGHT
-      : fonts.weight
+    measureText ? measureText(text, formatLayoutFont(px, fonts, weight)) : 0
 
   // Title, status, and count stay together in the middle, also in a capsule wider than its text.
   let textX = 0
@@ -192,7 +185,11 @@ export function MapNodePill({
   if (outside) {
     textX = label.x - layoutNode.x + label.width / 2
   } else if (!isCircle && status !== 'none') {
-    const slack = measureText ? Math.max(0, (layoutNode.width - contentWidth(titleWeight)) / 2) : 0
+    const contentWidth =
+      widthOf(titleText, layoutNode.modelFontPx, titleWeight) +
+      (badgeSuffix ? widthOf(badgeSuffix, badgeFontPx, fonts.weight) : 0) +
+      (STATUS_TITLE_X_PX + 10) * unit
+    const slack = measureText ? Math.max(0, (layoutNode.width - contentWidth) / 2) : 0
     statusX = -layoutNode.width / 2 + slack + STATUS_CENTER_X_PX * unit
     textX = -layoutNode.width / 2 + slack + STATUS_TITLE_X_PX * unit
   }

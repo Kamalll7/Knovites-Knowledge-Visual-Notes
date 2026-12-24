@@ -32,7 +32,7 @@ export function Segmented<T extends string>({
           data-testid={option.testId}
           onClick={() => onChange(option.value)}
           className={cn(
-            'relative h-7 rounded-[6px] px-3 text-[13px] font-medium transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'relative h-7 rounded-[6px] px-2 text-[13px] sm:px-3 font-medium transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-ring',
             option.value === value
               ? 'text-foreground'
               : 'text-muted-foreground hover:text-foreground',

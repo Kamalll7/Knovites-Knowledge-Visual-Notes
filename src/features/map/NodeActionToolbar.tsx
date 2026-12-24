@@ -190,7 +190,7 @@ export function NodeActionToolbar({
           >
             {PHASE1_NODE_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {en.nodePage.types[t]}
               </option>
             ))}
           </select>

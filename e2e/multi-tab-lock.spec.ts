@@ -16,7 +16,9 @@ test.describe('Multi-tab Web Locks protection [T2.3, FR-LOC-05]', () => {
     }
 
     await page1.goto('/#/')
-    await expect(page1.getByRole('heading', { name: 'Draw what you know as one map' })).toBeVisible()
+    await expect(
+      page1.getByRole('heading', { name: 'Draw what you know as one map' }),
+    ).toBeVisible()
     // Allow initial mount + StrictMode lock re-acquisition to settle cleanly
     await page1.waitForFunction(async () => {
       const snapshot = await navigator.locks?.query()
@@ -26,7 +28,9 @@ test.describe('Multi-tab Web Locks protection [T2.3, FR-LOC-05]', () => {
 
     // Open second tab in the same browser context -> must enter read-only mode
     await page2.goto('/#/')
-    await expect(page2.getByRole('heading', { name: 'Draw what you know as one map' })).toBeVisible()
+    await expect(
+      page2.getByRole('heading', { name: 'Draw what you know as one map' }),
+    ).toBeVisible()
     await expect(page2.getByTestId('readonly-tab-banner')).toBeVisible()
     await expect(page2.getByTestId('take-over-button')).toBeVisible()
     await expect(page1.getByTestId('readonly-tab-banner')).toHaveCount(0)

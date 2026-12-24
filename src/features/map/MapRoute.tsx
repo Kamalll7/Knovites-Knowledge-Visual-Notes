@@ -41,6 +41,7 @@ import {
 } from '@/features/map/map-zoom-levels'
 import { useMapKeyboard } from '@/features/map/useMapKeyboard'
 import type { MapSemanticZoom } from '@/features/map/useMapViewportController'
+import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
 import { branchColorOf } from '@/ui/lib/branch-color'
 
@@ -418,7 +419,7 @@ export function MapRoute({ welcome }: { readonly welcome?: MapWelcome }) {
             >
               {PHASE1_NODE_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {en.nodePage.types[t]}
                 </option>
               ))}
             </select>

@@ -344,7 +344,7 @@ export const TextFormatToolbar = memo(function TextFormatToolbar({
         <span
           data-testid="canvas-format-size-effective"
           title={en.canvas.format.effectiveSize}
-          className="px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
+          className="px-1 text-xs text-muted-foreground tabular-nums"
         >
           {`${sizePx}px ×${Number(textScale.toFixed(2))}`}
         </span>

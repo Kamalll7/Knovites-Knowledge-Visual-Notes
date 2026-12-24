@@ -65,8 +65,10 @@ function parseFontPx(font: string): number {
 function resolveDefaultContext(): Canvas2DMeasureContextLike | null {
   if (typeof document === 'undefined') return null
   try {
-    const canvas = document.createElement('canvas')
-    return canvas.getContext('2d')
+    const context = document.createElement('canvas').getContext('2d')
+    // Exact widths, not rounded to whole pixels per letter; the map draws its text the same way.
+    if (context && 'textRendering' in context) context.textRendering = 'geometricPrecision'
+    return context
   } catch {
     return null
   }

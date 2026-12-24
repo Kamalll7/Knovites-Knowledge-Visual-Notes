@@ -50,7 +50,9 @@ export function EditableTitle({
 
   if (!onRename) {
     return (
-      <h1 className="min-w-0 truncate text-[28px] leading-10 font-bold text-foreground">{title}</h1>
+      <h1 className="min-w-0 truncate text-2xl leading-9 font-bold sm:text-[28px] sm:leading-10 text-foreground">
+        {title}
+      </h1>
     )
   }
 
@@ -79,7 +81,7 @@ export function EditableTitle({
 
   if (draft === null) {
     return (
-      <h1 className="flex min-w-0 text-[28px] leading-10 font-bold text-foreground">
+      <h1 className="flex min-w-0 text-2xl leading-9 font-bold sm:text-[28px] sm:leading-10 text-foreground">
         <button
           ref={buttonRef}
           type="button"
@@ -88,7 +90,7 @@ export function EditableTitle({
           onClick={() => setDraft(title)}
           className="group/title -mx-1.5 flex min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left hover:bg-muted"
         >
-          <span className="truncate">{title}</span>
+          <span className="line-clamp-2 break-words sm:line-clamp-1">{title}</span>
           <Pencil
             className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
             aria-hidden="true"
@@ -126,7 +128,7 @@ export function EditableTitle({
         }}
         className={cn(
           INPUT_CLASS,
-          '-mx-1.5 h-10 w-[min(36rem,70vw)] px-1.5 text-[28px] leading-10 font-bold',
+          '-mx-1.5 h-10 w-[min(36rem,70vw)] px-1.5 text-2xl leading-9 font-bold sm:text-[28px] sm:leading-10',
         )}
       />
       {error ? <FieldError>{error}</FieldError> : null}
@@ -294,7 +296,7 @@ export function TagEditor({
         <span
           key={tag}
           data-testid={`node-page-tag-${tag}`}
-          className="inline-flex h-6 items-center gap-0.5 rounded-sm bg-muted px-1.5 font-mono text-xs text-muted-foreground"
+          className="inline-flex h-6 items-center gap-0.5 rounded-sm bg-muted px-1.5 text-xs text-muted-foreground"
         >
           <span>#{tag}</span>
           {onUpdateMeta ? (
@@ -339,7 +341,7 @@ export function TagEditor({
           }}
           onBlur={() => void commit(null)}
           onKeyDown={handleKeyDown}
-          className={cn(INPUT_CLASS, 'h-6 w-28 px-1.5 font-mono text-xs')}
+          className={cn(INPUT_CLASS, 'h-6 w-28 px-1.5 text-xs')}
         />
       )}
       {error ? <FieldError>{error}</FieldError> : null}

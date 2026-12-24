@@ -205,6 +205,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(funct
         role="img"
         aria-label={en.map.title}
         data-testid="map-svg"
+        textRendering="geometricPrecision"
         className="absolute inset-0 block h-full w-full cursor-grab select-none active:cursor-grabbing"
         style={{ backgroundColor: palette.bg, touchAction: 'none' }}
       >

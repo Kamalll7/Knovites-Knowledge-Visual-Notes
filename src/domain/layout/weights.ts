@@ -3,6 +3,7 @@ import { compareSiblings } from '@/domain/tree'
 import type { ComputeVisibleResult, VisibleMapNode } from './compute-visible'
 import {
   formatLayoutFont,
+  nodeFontWeight,
   type LayoutPrepared,
   type NodeBoxConfig,
   type RadialLayoutConfig,
@@ -56,7 +57,11 @@ export function computeNodeBoxSpec(
   measureText: TextMeasurerFn,
   config: NodeBoxConfig,
 ): SizedNodeSpec {
-  const font = formatLayoutFont(resolution.modelFontPx, config.fonts)
+  const font = formatLayoutFont(
+    resolution.modelFontPx,
+    config.fonts,
+    nodeFontWeight(node, config.fonts),
+  )
 
   if (node.kind === 'root' || resolution.tier === 0) {
     const radius =

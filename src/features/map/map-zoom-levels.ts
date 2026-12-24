@@ -60,7 +60,8 @@ const LINK_PX = 44
 function placeRootLabel(layout: MapLayoutResult, measureText: TextMeasurerFn): MapLayoutResult {
   const root = layout.nodes[layout.rootId]
   if (!root?.labelBox || root.radius === null) return layout
-  const font = formatLayoutFont(root.modelFontPx, DEFAULT_RADIAL_LAYOUT_CONFIG.fonts)
+  const { fonts } = DEFAULT_RADIAL_LAYOUT_CONFIG
+  const font = formatLayoutFont(root.modelFontPx, fonts, fonts.topicWeight)
   const pad = ROOT_LABEL_PAD_PX * mapNodeUnit(root)
   if (measureText(root.displayTitle, font) > (root.radius - pad) * 2) return layout
   return { ...layout, nodes: { ...layout.nodes, [root.id]: { ...root, labelBox: null } } }

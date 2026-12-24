@@ -42,18 +42,23 @@
 
 ### 8.1 Arah desain
 
-Dark-first, tenang, dengan aksen bercahaya (glow) yang dipakai hemat. Banyak ruang kosong, tipografi bersih (Inter), sudut membulat, kontras jelas. Peta adalah bintang utamanya, jadi UI di sekelilingnya harus minimal dan tidak bersaing. Semua nilai visual berasal dari design tokens (CSS variables), bukan angka yang tersebar di komponen.
+Dark-first dan tenang, seperti papan tulis: latar hijau tua dan teks kapur. **Warna hanya milik pengetahuan.** Hue cabang dan warna status dipakai untuk node; tombol dan bar tidak punya warna sendiri. Dengan begitu warna sebuah cabang selalu berarti cabang itu, di peta, outline, breadcrumb, pencarian, dan halaman node. Peta adalah bintang utamanya, jadi UI di sekelilingnya minimal. Semua nilai visual berasal dari design tokens (CSS variables), bukan angka yang tersebar di komponen.
 
-**Token [OPEN, nilai awal boleh disetel selama kontras WCAG AA terpenuhi]:**
+Bentuk pil hanya untuk node. Kontrol aplikasi bersudut 8 px, jadi keduanya tidak tertukar.
 
+**Token [OPEN, nilai awal boleh disetel selama kontras WCAG AA terpenuhi]** (nilai lengkap: `src/ui/tokens.css`):
+
+- Font: Atkinson Hyperlegible Next untuk UI dan label peta (ADR 0010), Inter untuk catatan.
 - Spasi: skala 4 px. Radius: 8, 12, 16 px.
-- Durasi motion: 150 ms (mikro), 250 ms (UI), 500 ms (peta). Easing: `cubic-bezier(0.2, 0.8, 0.2, 1)`.
-- Warna dasar dark: `--bg #0B0E14`, `--surface #11151D`, `--surface-2 #171C27`, `--border #232A38`, `--fg #E6E9F0`, `--fg-muted #8A93A6`, `--accent #7C9CFF`.
-- Status: `learning` amber `#FBBF24`, `practiced` biru `#60A5FA`, `mastered` hijau `#34D399`.
-- Palet cabang (8-12 hue, tiap hue punya 3 tingkat kecerahan untuk kedalaman): mulai dari `#7C9CFF`, `#5EEAD4`, `#F9A8D4`, `#FBBF24`, `#A78BFA`, `#34D399`, `#FB7185`, `#38BDF8`.
+- Durasi motion: 150 ms (mikro), 250 ms (UI), 500 ms (peta). Easing: `cubic-bezier(0.2, 0.8, 0.2, 1)`; masuk `cubic-bezier(0.05, 0.7, 0.1, 1)`, keluar `cubic-bezier(0.3, 0, 1, 1)` dan lebih singkat.
+- Warna dasar dark: `--bg #12201C`, `--surface #192B26`, `--surface-2 #21372F`, `--border #3A5449`, `--fg #EEF3EC`, `--fg-muted #A6B8AE`, `--accent #F2F0DF` (kapur).
+- Status: `learning` amber `#FFBE5C`, `practiced` biru `#7CC4FF`, `mastered` hijau `#74DFA2`.
+- Palet cabang (8 hue): `#7DB8FF`, `#FF9A85`, `#F5D565`, `#C3A6FF`, `#7FE3B8`, `#FF9ECB`, `#FFB26B`, `#6FDDE4`. Topik utama terisi penuh; turunannya makin tenang menurut kedalaman. Warna yang dipilih dari palet memakai hue yang sama di kedua tema.
 - Tema light disediakan dengan token yang sama (nilai berbeda).
 
 ### 8.2 Wireframe
+
+Hanya ada satu bar atas. Setiap layar menaruh breadcrumb dan tombolnya di bar itu lewat `HeaderSlot`.
 
 Peta (`#/`):
 

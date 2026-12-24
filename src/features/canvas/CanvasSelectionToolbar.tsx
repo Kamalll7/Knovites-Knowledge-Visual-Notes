@@ -232,7 +232,7 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
                 aria-label={en.canvas.selection.resetScale}
                 title={en.canvas.selection.resetScale}
                 onClick={onResetScale}
-                className="h-6 px-1.5 font-mono text-xs"
+                className="h-6 px-1.5 text-xs tabular-nums"
               >
                 1×
               </Button>
