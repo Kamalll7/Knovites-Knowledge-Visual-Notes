@@ -94,7 +94,7 @@ export const DEFAULT_RADIAL_LAYOUT_CONFIG: RadialLayoutConfig = {
   tier2ScaleThreshold: 0.8,
   maxCollisionPasses: 36,
   fonts: {
-    family: 'Inter, system-ui, sans-serif',
+    family: "'Atkinson Hyperlegible Next Variable', 'Inter Variable', system-ui, sans-serif",
     tier0LabelPx: 14,
     tier1Px: 13,
     tier2Px: 14,

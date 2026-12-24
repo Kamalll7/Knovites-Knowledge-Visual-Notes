@@ -1,4 +1,9 @@
-/* Knovites Design Tokens (docs/spec-ui-nfr.md §8.1 & §7.4) */
+/*
+ * Knovites Design Tokens (docs/spec-ui-nfr.md §8.1 & §7.4)
+ *
+ * A blackboard: green ground, chalk text. The interface has no hue of its own, so that color always
+ * means one thing: the branch a note belongs to, or how well it is known.
+ */
 
 :root {
   /* Motion */
@@ -7,6 +12,17 @@
   --duration-map: 500ms;
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-in: cubic-bezier(0.3, 0, 1, 1);
+
+  /* Chosen option of a switch, on --surface-2. */
+  --marker: #f7faf8;
+  --scrim: rgba(20, 33, 28, 0.42);
+  --shadow-raised: 0 1px 0 rgba(20, 33, 28, 0.06), 0 18px 40px -12px rgba(20, 33, 28, 0.32);
+
+  /* Color of the branch on screen; pages and rows set their own. */
+  --branch: var(--fg-muted);
+
   /* Radii (8, 12, 16 px) */
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -14,77 +30,77 @@
   --radius: 12px;
 
   /* Light theme tokens (WCAG AA checked) */
-  --bg: #f6f8fc;
-  --surface: #ffffff;
-  --surface-2: #eef2f8;
-  --border: #d5dce8;
-  --fg: #0f172a;
-  --fg-muted: #475569;
-  --accent: #3451d1;
-  --accent-fg: #ffffff;
-  --accent-glow: rgba(59, 91, 219, 0.14);
-  --danger: #b91c1c;
+  --bg: #e6eee9;
+  --surface: #f7faf8;
+  --surface-2: #dae5de;
+  --border: #bccbc2;
+  --fg: #14211c;
+  --fg-muted: #465950;
+  --accent: #17352d;
+  --accent-fg: #f7faf8;
+  --accent-glow: rgba(23, 53, 45, 0.14);
+  --danger: #a8321f;
   --danger-fg: #ffffff;
-  --warning: #a84c08;
-  --success: #047857;
+  --warning: #8f4c00;
+  --success: #0b6b4a;
 
   /* Node mastery status tokens */
-  --status-learning: #a84c08;
-  --status-learning-bg: rgba(168, 76, 8, 0.12);
-  --status-practiced: #1d4ed8;
-  --status-practiced-bg: rgba(29, 78, 216, 0.12);
-  --status-mastered: #047857;
-  --status-mastered-bg: rgba(4, 120, 87, 0.12);
+  --status-learning: #8f4c00;
+  --status-learning-bg: rgba(143, 76, 0, 0.12);
+  --status-practiced: #1c57ad;
+  --status-practiced-bg: rgba(28, 87, 173, 0.12);
+  --status-mastered: #0b6b4a;
+  --status-mastered-bg: rgba(11, 107, 74, 0.12);
 
   /* Branch palette (8 hues, light theme depth levels) */
-  --branch-1: #3b5bdb;
-  --branch-2: #0f766e;
-  --branch-3: #be185d;
-  --branch-4: #b45309;
-  --branch-5: #6d28d9;
-  --branch-6: #047857;
-  --branch-7: #be123c;
-  --branch-8: #0369a1;
+  --branch-1: #2461b8;
+  --branch-2: #b23c27;
+  --branch-3: #785c00;
+  --branch-4: #6a45c2;
+  --branch-5: #0b7350;
+  --branch-6: #ad2a70;
+  --branch-7: #9c4f00;
+  --branch-8: #0a6c7c;
 
   /* Canvas semantic text, highlight, and card surface tokens (light theme, WCAG AA >= 4.5:1) */
-  --canvas-text-accent: #2741b8;
-  --canvas-text-warning: #854d0e;
-  --canvas-text-success: #065f46;
-  --canvas-text-danger: #991b1b;
-  --canvas-text-violet: #5b21b6;
+  --canvas-text-accent: #1d4e98;
+  --canvas-text-warning: #7a4100;
+  --canvas-text-success: #075a3d;
+  --canvas-text-danger: #96291a;
+  --canvas-text-violet: #5836ab;
 
-  --canvas-hl-warning-bg: #fde68a;
-  --canvas-hl-warning-fg: #0f172a;
-  --canvas-hl-success-bg: #a7f3d0;
-  --canvas-hl-success-fg: #0f172a;
-  --canvas-hl-accent-bg: #dbeafe;
-  --canvas-hl-accent-fg: #0f172a;
-  --canvas-hl-danger-bg: #fecdd3;
-  --canvas-hl-danger-fg: #0f172a;
+  --canvas-hl-warning-bg: #fbe08a;
+  --canvas-hl-warning-fg: #14211c;
+  --canvas-hl-success-bg: #aeebcd;
+  --canvas-hl-success-fg: #14211c;
+  --canvas-hl-accent-bg: #cfe2fb;
+  --canvas-hl-accent-fg: #14211c;
+  --canvas-hl-danger-bg: #fbd0c6;
+  --canvas-hl-danger-fg: #14211c;
 
   /* Code block tokens, on --surface-2 */
-  --canvas-code-comment: #526077;
-  --canvas-code-keyword: #6d28d9;
-  --canvas-code-string: #065f46;
-  --canvas-code-number: #854d0e;
-  --canvas-code-title: #2741b8;
-  --canvas-code-type: #0b6158;
-  --canvas-code-meta: #9d174d;
+  --canvas-code-comment: #465950;
+  --canvas-code-keyword: #5836ab;
+  --canvas-code-string: #075a3d;
+  --canvas-code-number: #7a4100;
+  --canvas-code-title: #1d4e98;
+  --canvas-code-type: #0a5563;
+  --canvas-code-meta: #8f1f5a;
 
   --canvas-card-bg-auto: var(--surface);
   --canvas-card-border-auto: var(--border);
   --canvas-card-bg-none: transparent;
   --canvas-card-border-none: transparent;
-  --canvas-card-bg-accent: #eff4ff;
-  --canvas-card-border-accent: #93b4ff;
-  --canvas-card-bg-warning: #fef9e7;
-  --canvas-card-border-warning: #eab308;
-  --canvas-card-bg-success: #ecfdf5;
-  --canvas-card-border-success: #34d399;
-  --canvas-card-bg-danger: #fef2f2;
-  --canvas-card-border-danger: #f87171;
-  --canvas-card-bg-violet: #f5f3ff;
-  --canvas-card-border-violet: #a78bfa;
+  --canvas-card-bg-accent: #eaf2fd;
+  --canvas-card-border-accent: #7da6de;
+  --canvas-card-bg-warning: #fdf5dc;
+  --canvas-card-border-warning: #cf9f2b;
+  --canvas-card-bg-success: #e4f7ec;
+  --canvas-card-border-success: #5bb58d;
+  --canvas-card-bg-danger: #fdeeea;
+  --canvas-card-border-danger: #df8573;
+  --canvas-card-bg-violet: #f2edfc;
+  --canvas-card-border-violet: #a68fdc;
 
   /* shadcn semantic variable mapping */
   --background: var(--bg);
@@ -107,78 +123,81 @@
 }
 
 .dark {
+  --marker: #3a5449;
+  --scrim: rgba(5, 11, 9, 0.66);
+  --shadow-raised: 0 0 0 1px rgba(0, 0, 0, 0.2), 0 22px 48px -10px rgba(0, 0, 0, 0.6);
   /* Dark theme tokens (default, spec-ui-nfr.md §8.1) */
-  --bg: #0b0e14;
-  --surface: #11151d;
-  --surface-2: #171c27;
-  --border: #232a38;
-  --fg: #e6e9f0;
-  --fg-muted: #8a93a6;
-  --accent: #7c9cff;
-  --accent-fg: #0b0e14;
-  --accent-glow: rgba(124, 156, 255, 0.18);
-  --danger: #f87171;
-  --danger-fg: #0b0e14;
-  --warning: #fbbf24;
-  --success: #34d399;
+  --bg: #12201c;
+  --surface: #192b26;
+  --surface-2: #21372f;
+  --border: #3a5449;
+  --fg: #eef3ec;
+  --fg-muted: #a6b8ae;
+  --accent: #f2f0df;
+  --accent-fg: #12201c;
+  --accent-glow: rgba(242, 240, 223, 0.16);
+  --danger: #ff9c8c;
+  --danger-fg: #12201c;
+  --warning: #ffbe5c;
+  --success: #74dfa2;
 
   /* Node mastery status tokens */
-  --status-learning: #fbbf24;
-  --status-learning-bg: rgba(251, 191, 36, 0.14);
-  --status-practiced: #60a5fa;
-  --status-practiced-bg: rgba(96, 165, 250, 0.14);
-  --status-mastered: #34d399;
-  --status-mastered-bg: rgba(52, 211, 153, 0.14);
+  --status-learning: #ffbe5c;
+  --status-learning-bg: rgba(255, 190, 92, 0.15);
+  --status-practiced: #7cc4ff;
+  --status-practiced-bg: rgba(124, 196, 255, 0.15);
+  --status-mastered: #74dfa2;
+  --status-mastered-bg: rgba(116, 223, 162, 0.15);
 
   /* Branch palette (8 hues from §8.1, dark theme) */
-  --branch-1: #7c9cff;
-  --branch-2: #5eead4;
-  --branch-3: #f9a8d4;
-  --branch-4: #fbbf24;
-  --branch-5: #a78bfa;
-  --branch-6: #34d399;
-  --branch-7: #fb7185;
-  --branch-8: #38bdf8;
+  --branch-1: #7db8ff;
+  --branch-2: #ff9a85;
+  --branch-3: #f5d565;
+  --branch-4: #c3a6ff;
+  --branch-5: #7fe3b8;
+  --branch-6: #ff9ecb;
+  --branch-7: #ffb26b;
+  --branch-8: #6fdde4;
 
   /* Canvas semantic text, highlight, and card surface tokens (dark theme, WCAG AA >= 4.5:1) */
-  --canvas-text-accent: #93b4ff;
-  --canvas-text-warning: #fbbf24;
-  --canvas-text-success: #34d399;
-  --canvas-text-danger: #fca5a5;
-  --canvas-text-violet: #c4b5fd;
+  --canvas-text-accent: #9cc9ff;
+  --canvas-text-warning: #ffc870;
+  --canvas-text-success: #7fe3aa;
+  --canvas-text-danger: #ffb0a2;
+  --canvas-text-violet: #d0b9ff;
 
-  --canvas-hl-warning-bg: #4a350a;
-  --canvas-hl-warning-fg: #fef3c7;
-  --canvas-hl-success-bg: #0d3b2e;
-  --canvas-hl-success-fg: #d1fae5;
-  --canvas-hl-accent-bg: #1e2d5a;
-  --canvas-hl-accent-fg: #dbeafe;
-  --canvas-hl-danger-bg: #4c1722;
-  --canvas-hl-danger-fg: #ffe4e6;
+  --canvas-hl-warning-bg: #5a4210;
+  --canvas-hl-warning-fg: #fdf0c8;
+  --canvas-hl-success-bg: #17513a;
+  --canvas-hl-success-fg: #d6f8e5;
+  --canvas-hl-accent-bg: #23456e;
+  --canvas-hl-accent-fg: #dcebff;
+  --canvas-hl-danger-bg: #64291f;
+  --canvas-hl-danger-fg: #ffe3dc;
 
   /* Code block tokens, on --surface-2 */
-  --canvas-code-comment: #8f98ab;
-  --canvas-code-keyword: #c4b5fd;
-  --canvas-code-string: #34d399;
-  --canvas-code-number: #fbbf24;
-  --canvas-code-title: #93b4ff;
-  --canvas-code-type: #5eead4;
-  --canvas-code-meta: #f9a8d4;
+  --canvas-code-comment: #a6b8ae;
+  --canvas-code-keyword: #d0b9ff;
+  --canvas-code-string: #7fe3aa;
+  --canvas-code-number: #ffc870;
+  --canvas-code-title: #9cc9ff;
+  --canvas-code-type: #7fe0e6;
+  --canvas-code-meta: #ffaed3;
 
   --canvas-card-bg-auto: var(--surface);
   --canvas-card-border-auto: var(--border);
   --canvas-card-bg-none: transparent;
   --canvas-card-border-none: transparent;
-  --canvas-card-bg-accent: #131b2e;
-  --canvas-card-border-accent: #3b5bdb;
-  --canvas-card-bg-warning: #221a0c;
-  --canvas-card-border-warning: #b45309;
-  --canvas-card-bg-success: #0f211c;
-  --canvas-card-border-success: #047857;
-  --canvas-card-bg-danger: #241319;
-  --canvas-card-border-danger: #be123c;
-  --canvas-card-bg-violet: #1b162c;
-  --canvas-card-border-violet: #6d28d9;
+  --canvas-card-bg-accent: #1a2d3d;
+  --canvas-card-border-accent: #4f84bd;
+  --canvas-card-bg-warning: #312a17;
+  --canvas-card-border-warning: #a97a2a;
+  --canvas-card-bg-success: #173529;
+  --canvas-card-border-success: #3b8f68;
+  --canvas-card-bg-danger: #35231f;
+  --canvas-card-border-danger: #b9604f;
+  --canvas-card-bg-violet: #292740;
+  --canvas-card-border-violet: #8468c2;
 
   /* shadcn semantic variable mapping */
   --background: var(--bg);

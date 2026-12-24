@@ -1,11 +1,13 @@
-import { Check, ExternalLink, Home, Pencil, Plus } from 'lucide-react'
+import { Check, ExternalLink, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { canMutateTreeNode } from '@/app/store'
 import type { NodeStatus, NodeType } from '@/domain/schema'
 import type { TreeNode } from '@/domain/tree'
 import { NodeMorePopover } from '@/features/map/NodeMorePopover'
 import { MAP_THEME_PALETTES, type MapThemeMode } from '@/features/map/map-colors'
+import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
+import { NodeChip } from '@/ui/components/node-chip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/components/popover'
 import { cn } from '@/ui/lib/utils'
 
@@ -27,6 +29,8 @@ export interface NodeActionToolbarProps {
   readonly focusId: string
   readonly focusedNode: TreeNode | null
   readonly rootTitle: string
+  /** CSS color of the node's branch; `null` for Home. */
+  readonly branchColor: string | null
   readonly siblingIndex: number
   readonly siblingCount: number
   readonly theme: MapThemeMode
@@ -57,6 +61,7 @@ export function NodeActionToolbar({
   focusId,
   focusedNode,
   rootTitle,
+  branchColor,
   siblingIndex,
   siblingCount,
   theme,
@@ -134,28 +139,17 @@ export function NodeActionToolbar({
       role="toolbar"
       aria-label="Node actions"
       data-testid="node-action-toolbar"
-      className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card/95 px-3 py-1.5 text-xs"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
     >
       <div className="flex min-w-0 items-center gap-2">
-        {!isMutableNode ? (
-          <Home className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-        ) : statusColor(currentStatus) ? (
-          <span
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: statusColor(currentStatus)! }}
-            aria-hidden="true"
-          />
-        ) : null}
-        <span className="max-w-[14rem] truncate font-medium text-foreground" title={currentTitle}>
-          {currentTitle}
-        </span>
+        <NodeChip color={branchColor} title={currentTitle} home={!isMutableNode} />
         {isMutableNode ? (
-          <span className="hidden rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline">
-            {focusedNode.meta.type}
+          <span className="hidden text-muted-foreground sm:inline">
+            {en.nodePage.types[focusedNode.meta.type]}
           </span>
         ) : null}
         {isNodeLocked ? (
-          <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-400">
+          <span className="rounded-sm bg-(--status-learning-bg) px-1.5 py-0.5 text-xs text-(--status-learning)">
             Read-only
           </span>
         ) : null}
@@ -185,14 +179,14 @@ export function NodeActionToolbar({
               }
             }}
             placeholder="New child title..."
-            className="h-7 w-44 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-7 w-44 rounded-sm border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           />
           <select
             aria-label="Child node type"
             data-testid="add-child-type-select"
             value={childType}
             onChange={(e) => setChildType(e.target.value as Exclude<NodeType, 'lab'>)}
-            className="h-7 rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-7 rounded-sm border border-input bg-background px-1.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             {PHASE1_NODE_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -200,13 +194,7 @@ export function NodeActionToolbar({
               </option>
             ))}
           </select>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={mutateDisabled}
-            data-testid="add-child-submit"
-            className="h-7 px-2.5 text-xs"
-          >
+          <Button type="submit" size="sm" disabled={mutateDisabled} data-testid="add-child-submit">
             Create
           </Button>
           <Button
@@ -217,7 +205,6 @@ export function NodeActionToolbar({
               setMode('idle')
               setFormError(null)
             }}
-            className="h-7 px-2 text-xs"
           >
             Cancel
           </Button>
@@ -250,14 +237,13 @@ export function NodeActionToolbar({
                 setFormError(null)
               }
             }}
-            className="h-7 w-48 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-7 w-48 rounded-sm border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           />
           <Button
             type="submit"
             size="sm"
             disabled={mutateDisabled}
             data-testid="rename-node-submit"
-            className="h-7 px-2.5 text-xs"
           >
             Save
           </Button>
@@ -269,7 +255,6 @@ export function NodeActionToolbar({
               setMode('idle')
               setFormError(null)
             }}
-            className="h-7 px-2 text-xs"
           >
             Cancel
           </Button>
@@ -284,10 +269,8 @@ export function NodeActionToolbar({
           <Button
             type="button"
             size="sm"
-            variant="secondary"
             data-testid="node-action-open"
             onClick={() => onOpenNode(focusId)}
-            className="h-7 gap-1 px-2.5 text-xs"
           >
             <ExternalLink className="size-3.5" aria-hidden="true" />
             <span>Open</span>
@@ -296,7 +279,7 @@ export function NodeActionToolbar({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={mutateDisabled}
             data-testid="node-action-add-child"
             onClick={() => {
@@ -304,7 +287,6 @@ export function NodeActionToolbar({
               setFormError(null)
               setMode('add-child')
             }}
-            className="h-7 gap-1 px-2.5 text-xs"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>Add child</span>
@@ -323,7 +305,6 @@ export function NodeActionToolbar({
                   setFormError(null)
                   setMode('rename')
                 }}
-                className="h-7 gap-1 px-2 text-xs"
               >
                 <Pencil className="size-3.5" aria-hidden="true" />
                 <span>Rename</span>
@@ -339,7 +320,6 @@ export function NodeActionToolbar({
                         variant="ghost"
                         disabled={mutateDisabled}
                         data-testid="node-action-status"
-                        className="h-7 gap-1.5 px-2 text-xs"
                       >
                         {statusColor(currentStatus) ? (
                           <span
@@ -352,9 +332,7 @@ export function NodeActionToolbar({
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent align="end" className="w-40 p-1.5">
-                      <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
-                        Status
-                      </p>
+                      <p className="px-2 py-1 text-xs font-medium text-muted-foreground">Status</p>
                       <div className="space-y-0.5">
                         {STATUS_ITEMS.map((item) => {
                           const active = currentStatus === item.value
@@ -369,7 +347,7 @@ export function NodeActionToolbar({
                                 setStatusOpen(false)
                               }}
                               className={cn(
-                                'flex w-full items-center justify-between rounded px-2 py-1.5 text-xs transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+                                'flex w-full items-center justify-between rounded-[6px] px-2 py-1.5 text-xs transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
                                 active && 'bg-secondary font-medium text-foreground',
                               )}
                             >

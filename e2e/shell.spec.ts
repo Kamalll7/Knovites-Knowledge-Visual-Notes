@@ -31,7 +31,7 @@ test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
 
     // Default theme is dark
     await expect(page.locator('html')).toHaveClass(/dark/)
-    await expect(page.getByRole('heading', { name: 'Knowledge Map' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Draw what you know as one map' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Map', exact: true })).toHaveAttribute(
       'aria-current',
       'page',
@@ -59,7 +59,7 @@ test.describe('Shell, routing, theme switching, and screenshots [T0.4]', () => {
     // Navigate back to Map (light)
     await page.getByRole('link', { name: 'Map', exact: true }).click()
     await expect(page).toHaveURL(/#\/$/)
-    await expect(page.getByRole('heading', { name: 'Knowledge Map' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Draw what you know as one map' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Map', exact: true })).toHaveAttribute(
       'aria-current',
       'page',

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/app/ThemeProvider'
@@ -207,6 +207,20 @@ function parseNodeWorldPos(el: Element): { x: number; y: number } {
   return { x: Number(match[1]), y: Number(match[2]) }
 }
 
+/** Hit testing uses the final layout, so a test reads positions only after the glide has ended. */
+async function waitUntilStill(svg: SVGSVGElement): Promise<void> {
+  const snapshot = () =>
+    [...svg.querySelectorAll('[data-testid="map-camera-group"], [data-testid="map-node"]')]
+      .map((el) => el.getAttribute('transform'))
+      .join()
+  for (let tries = 0; tries < 40; tries += 1) {
+    const before = snapshot()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)))
+    if (snapshot() === before) return
+  }
+  throw new Error('The map kept moving')
+}
+
 function worldToClient(
   world: { x: number; y: number },
   cam: { x: number; y: number; k: number },
@@ -286,6 +300,7 @@ describe('map-drag-reparent pure guards & MapRoute drag-and-drop reparent [T3.9b
 
     const svg = screen.getByTestId('map-svg') as unknown as SVGSVGElement
     mockSvgRect(svg)
+    await waitUntilStill(svg)
     const cam = parseCamera(svg)
 
     const getNodeEl = (id: string) =>
@@ -329,6 +344,7 @@ describe('map-drag-reparent pure guards & MapRoute drag-and-drop reparent [T3.9b
     expect(screen.queryByTestId('map-drag-ghost')).toBeNull()
     fireEvent.pointerUp(window)
 
+    await waitUntilStill(svg)
     // 3. Drag PWN over its child Stack -> shows invalid drop state, releasing performs NO mutation
     const camNow = parseCamera(svg)
     const pwnNow = getNodeEl(ids.pwn)

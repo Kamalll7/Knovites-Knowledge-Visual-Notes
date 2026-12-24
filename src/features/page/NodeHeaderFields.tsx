@@ -14,7 +14,7 @@ import { en } from '@/i18n/en'
 import { cn } from '@/ui/lib/utils'
 
 const INPUT_CLASS =
-  'rounded-md border border-input bg-background text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
+  'rounded-sm border border-input bg-background text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
 
 function FieldError({ children }: { readonly children: ReactNode }) {
   return (
@@ -50,9 +50,7 @@ export function EditableTitle({
 
   if (!onRename) {
     return (
-      <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight text-foreground">
-        {title}
-      </h1>
+      <h1 className="min-w-0 truncate text-[28px] leading-10 font-bold text-foreground">{title}</h1>
     )
   }
 
@@ -81,18 +79,18 @@ export function EditableTitle({
 
   if (draft === null) {
     return (
-      <h1 className="flex min-w-0 text-lg font-semibold tracking-tight text-foreground">
+      <h1 className="flex min-w-0 text-[28px] leading-10 font-bold text-foreground">
         <button
           ref={buttonRef}
           type="button"
           data-testid="node-page-title"
           title={en.nodePage.renameHint}
           onClick={() => setDraft(title)}
-          className="group/title -mx-1.5 flex min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left hover:bg-muted"
+          className="group/title -mx-1.5 flex min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left hover:bg-muted"
         >
           <span className="truncate">{title}</span>
           <Pencil
-            className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
+            className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
             aria-hidden="true"
           />
         </button>
@@ -128,7 +126,7 @@ export function EditableTitle({
         }}
         className={cn(
           INPUT_CLASS,
-          '-mx-1.5 h-7 w-[min(28rem,60vw)] px-1.5 text-lg font-semibold tracking-tight',
+          '-mx-1.5 h-10 w-[min(36rem,70vw)] px-1.5 text-[28px] leading-10 font-bold',
         )}
       />
       {error ? <FieldError>{error}</FieldError> : null}
@@ -163,7 +161,7 @@ function ChipSelect<T extends string>({
         value={value}
         onChange={(event) => onPick(event.target.value as T)}
         className={cn(
-          'h-6 cursor-pointer appearance-none rounded-sm border border-transparent py-0 pr-5 pl-1.5 text-[11px] font-medium outline-none hover:border-border focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50',
+          'h-6 cursor-pointer appearance-none rounded-sm border border-transparent py-0 pr-5 pl-1.5 text-xs font-medium outline-none hover:border-border focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50',
           className,
         )}
       >
@@ -195,13 +193,13 @@ export function MetaPickers({
   if (!onUpdateMeta) {
     return (
       <>
-        <span className="rounded-sm border border-border bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground">
+        <span className="rounded-sm border border-border bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">
           {en.nodePage.types[type]}
         </span>
         {status !== 'none' ? (
           <span
             className={cn(
-              'rounded-sm px-1.5 py-0.5 text-[11px] font-medium',
+              'rounded-sm px-1.5 py-0.5 text-xs font-medium',
               STATUS_BADGE_CLASSES[status],
             )}
           >
@@ -296,7 +294,7 @@ export function TagEditor({
         <span
           key={tag}
           data-testid={`node-page-tag-${tag}`}
-          className="inline-flex h-6 items-center gap-0.5 rounded-sm bg-muted px-1.5 font-mono text-[11px] text-muted-foreground"
+          className="inline-flex h-6 items-center gap-0.5 rounded-sm bg-muted px-1.5 font-mono text-xs text-muted-foreground"
         >
           <span>#{tag}</span>
           {onUpdateMeta ? (
@@ -320,7 +318,7 @@ export function TagEditor({
           type="button"
           data-testid="node-page-tag-add"
           onClick={() => setDraft('')}
-          className="inline-flex h-6 items-center gap-0.5 rounded-sm border border-dashed border-border px-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="inline-flex h-6 items-center gap-0.5 rounded-sm border border-dashed border-border px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Plus className="size-3" aria-hidden="true" />
           <span>{en.nodePage.addTag}</span>
@@ -341,7 +339,7 @@ export function TagEditor({
           }}
           onBlur={() => void commit(null)}
           onKeyDown={handleKeyDown}
-          className={cn(INPUT_CLASS, 'h-6 w-28 px-1.5 font-mono text-[11px]')}
+          className={cn(INPUT_CLASS, 'h-6 w-28 px-1.5 font-mono text-xs')}
         />
       )}
       {error ? <FieldError>{error}</FieldError> : null}

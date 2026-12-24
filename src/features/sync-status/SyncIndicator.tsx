@@ -27,8 +27,8 @@ const ICONS: Record<SyncStatus, LucideIcon> = {
 
 const TONES: Partial<Record<SyncStatus, string>> = {
   synced: 'text-(--success)',
-  error: 'border-destructive/60 text-destructive',
-  conflict: 'border-(--warning)/60 text-(--warning)',
+  error: 'text-destructive',
+  conflict: 'text-(--warning)',
 }
 
 /** Status chip in the top bar (`FR-SYNC-01`). */
@@ -64,16 +64,13 @@ export function SyncIndicator({ onClick }: { readonly onClick: () => void }) {
       title={details.join('\n')}
       onClick={onClick}
       className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-sm border border-border bg-secondary px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+        'inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted-foreground transition-colors duration-100 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
         TONES[status],
         pulse && 'sync-pulse motion-reduce:animate-none',
       )}
     >
       <Icon
-        className={cn(
-          'size-3.5',
-          status === 'syncing' && 'animate-spin motion-reduce:animate-none',
-        )}
+        className={cn('size-4', status === 'syncing' && 'animate-spin motion-reduce:animate-none')}
         aria-hidden="true"
       />
       <span className="sr-only sm:not-sr-only">{label}</span>

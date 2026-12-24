@@ -122,8 +122,8 @@ describe('map-edge-path [T3.4a, FR-MAP-09]', () => {
       renHor12.every((e) => e.sourceFanCount === 12 && e.fadeSourceBase && e.gradientId !== null),
     ).toBe(true)
 
-    // Focus path edge is highlighted with higher strokeWidth & opacity (normal raised to 0.48)
-    expect(EDGE_OPACITY.normal).toBe(0.48)
+    // Focus path edge is highlighted with higher strokeWidth & opacity than the others
+    expect(EDGE_OPACITY.normal).toBe(0.6)
     expect(EDGE_OPACITY.focus).toBe(0.96)
     const focusEdge = renRad12.find((e) => e.targetId === 'c_0')!
     const otherEdge = renRad12.find((e) => e.targetId === 'c_1')!

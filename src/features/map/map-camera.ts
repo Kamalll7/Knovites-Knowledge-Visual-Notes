@@ -18,6 +18,9 @@ export const MAP_ZOOM_MIN = 0.2
 /** Maximum allowed viewport zoom scale (`FR-MAP-06`). */
 export const MAP_ZOOM_MAX = 3
 
+/** A small map is not blown up further than this when it is fitted to the screen. */
+export const MAP_FIT_MAX_K = 1.2
+
 /** Multiplicative zoom step for HUD zoom-in / zoom-out buttons (`FR-MAP-06`). */
 export const MAP_ZOOM_STEP_FACTOR = 1.25
 
@@ -78,6 +81,7 @@ export function computeCameraForFocus(
   mode: 'focus' | 'fit-all',
   hudInsets: CameraHudInsets = ZERO_HUD_INSETS,
   currentK = 1,
+  maxFitK = MAP_FIT_MAX_K,
 ): CameraTransform {
   const safeW = Math.max(240, viewportW)
   const safeH = Math.max(180, viewportH)
@@ -108,7 +112,7 @@ export function computeCameraForFocus(
   const boxH = Math.max(120, targetBox.height)
 
   const fitK = Math.min(availW / boxW, availH / boxH)
-  const k = Math.max(MAP_ZOOM_MIN, Math.min(1.2, fitK))
+  const k = Math.max(MAP_ZOOM_MIN, Math.min(maxFitK, fitK))
   const cx = (targetBox.minX + targetBox.maxX) / 2
   const cy = (targetBox.minY + targetBox.maxY) / 2
 

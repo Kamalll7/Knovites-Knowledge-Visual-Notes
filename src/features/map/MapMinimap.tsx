@@ -22,6 +22,7 @@ import {
   MINIMAP_WIDTH_PX,
   computeMinimapProjection,
   computeMinimapViewportRect,
+  isWholeMapVisible,
   minimapToWorldPoint,
   worldToMinimapPoint,
 } from '@/features/map/map-minimap'
@@ -54,6 +55,7 @@ export const MapMinimap = forwardRef<MapMinimapHandle, MapMinimapProps>(function
 ) {
   const [collapsed, setCollapsed] = useState(false)
   const palette = MAP_THEME_PALETTES[theme]
+  const rootRef = useRef<HTMLElement | null>(null)
   const viewportRectRef = useRef<SVGRectElement | null>(null)
   const draggingRef = useRef(false)
   const lastCameraRef = useRef<{
@@ -66,11 +68,17 @@ export const MapMinimap = forwardRef<MapMinimapHandle, MapMinimapProps>(function
     [bbox],
   )
   const projectionRef = useRef(projection)
+  const bboxRef = useRef(bbox)
   const nodeColors = useMemo(() => assignMapNodeColors(visible, theme), [visible, theme])
 
   const applyViewportRect = useCallback(
     (camera: CameraTransform, viewport: { width: number; height: number }) => {
       lastCameraRef.current = { camera, viewport }
+      // Nothing to jump to when the whole map is in view, so it does not cover the map then.
+      rootRef.current?.toggleAttribute(
+        'data-idle',
+        isWholeMapVisible(bboxRef.current, camera, viewport.width, viewport.height),
+      )
       const rectEl = viewportRectRef.current
       if (!rectEl) return
       const rect = computeMinimapViewportRect(
@@ -89,10 +97,11 @@ export const MapMinimap = forwardRef<MapMinimapHandle, MapMinimapProps>(function
 
   useLayoutEffect(() => {
     projectionRef.current = projection
-    if (!collapsed && lastCameraRef.current) {
+    bboxRef.current = bbox
+    if (lastCameraRef.current) {
       applyViewportRect(lastCameraRef.current.camera, lastCameraRef.current.viewport)
     }
-  }, [applyViewportRect, collapsed, projection])
+  }, [applyViewportRect, bbox, collapsed, projection])
 
   useImperativeHandle(ref, () => ({ updateViewportRect: applyViewportRect }), [applyViewportRect])
 
@@ -182,12 +191,13 @@ export const MapMinimap = forwardRef<MapMinimapHandle, MapMinimapProps>(function
 
   return (
     <aside
+      ref={rootRef}
       aria-label="Map minimap"
       data-testid="map-minimap"
       data-collapsed={collapsed ? 'true' : 'false'}
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="absolute right-3 bottom-3 z-20 overflow-hidden rounded-lg border border-border bg-card/95 shadow-md backdrop-blur-sm"
+      className="absolute right-3 bottom-3 z-20 overflow-hidden rounded-sm border border-border bg-card transition-[opacity,visibility] duration-(--duration-micro) data-idle:invisible data-idle:opacity-0"
     >
       {collapsed ? (
         <button
@@ -196,29 +206,24 @@ export const MapMinimap = forwardRef<MapMinimapHandle, MapMinimapProps>(function
           aria-expanded={false}
           aria-label="Show minimap"
           onClick={() => setCollapsed(false)}
-          className="inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex h-8 items-center gap-1.5 px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <MapIcon className="size-3.5" aria-hidden="true" />
           <span>Minimap</span>
         </button>
       ) : (
-        <div className="flex flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-border/80 px-2 py-1">
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-              <MapIcon className="size-3" aria-hidden="true" />
-              <span>Minimap</span>
-            </span>
-            <button
-              type="button"
-              data-testid="map-minimap-toggle"
-              aria-expanded={true}
-              aria-label="Hide minimap"
-              onClick={() => setCollapsed(true)}
-              className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <ChevronDown className="size-3.5" aria-hidden="true" />
-            </button>
-          </div>
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="map-minimap-toggle"
+            aria-expanded={true}
+            aria-label="Hide minimap"
+            title="Hide minimap"
+            onClick={() => setCollapsed(true)}
+            className="absolute top-1 right-1 z-10 inline-flex size-6 items-center justify-center rounded-[6px] text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ChevronDown className="size-4" aria-hidden="true" />
+          </button>
           <svg
             role="application"
             aria-label="Minimap overview: click or drag to pan viewport"
@@ -231,7 +236,7 @@ export const MapMinimap = forwardRef<MapMinimapHandle, MapMinimapProps>(function
             onPointerUp={handleSvgPointerUp}
             onPointerCancel={handleSvgPointerUp}
             className="block cursor-crosshair select-none"
-            style={{ backgroundColor: palette.bg, touchAction: 'none' }}
+            style={{ backgroundColor: palette.surface, touchAction: 'none' }}
           >
             <g data-testid="map-minimap-edges" pointerEvents="none">
               {edgeLines.map((line) => (
@@ -269,9 +274,9 @@ export const MapMinimap = forwardRef<MapMinimapHandle, MapMinimapProps>(function
               height={MINIMAP_HEIGHT_PX - 2}
               rx={2}
               fill={palette.accent}
-              fillOpacity={theme === 'dark' ? 0.16 : 0.12}
+              fillOpacity={0.08}
               stroke={palette.accent}
-              strokeWidth={1.5}
+              strokeWidth={1}
               pointerEvents="none"
             />
           </svg>

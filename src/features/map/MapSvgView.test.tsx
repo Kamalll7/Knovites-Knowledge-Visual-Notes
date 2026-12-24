@@ -86,7 +86,9 @@ describe('MapSvgView, MapNodePill, MapEdges [T3.4b, FR-MAP-09, FR-MAP-12]', () =
     )
 
     expect(screen.getByTestId('map-empty-state')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Knowledge Map' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Draw what you know as one map' }),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('create-first-node'))
     expect(onCreate).toHaveBeenCalledTimes(1)
   })
@@ -391,7 +393,8 @@ describe('MapSvgView, MapNodePill, MapEdges [T3.4b, FR-MAP-09, FR-MAP-12]', () =
             const renderedFontPx = Number(labelEl.getAttribute('font-size'))
             const renderedFontWeight = Number(labelEl.getAttribute('font-weight'))
             expect(renderedFontPx).toBe(ln.modelFontPx)
-            expect(renderedFontWeight).toBe(DEFAULT_RADIAL_LAYOUT_CONFIG.fonts.weight)
+            // Main topics are bold where that fits; the check below holds for the rendered weight.
+            expect(ln.depth === 1 ? [500, 700] : [500]).toContain(renderedFontWeight)
 
             const renderFontCss = `${renderedFontWeight} ${renderedFontPx}px ${MAP_CAPSULE_BOX_CONFIG.fonts.family}`
             const badgeReserve = vn.hiddenCount > 0 ? MAP_CAPSULE_BOX_CONFIG.capsuleMetaWidthPx : 0

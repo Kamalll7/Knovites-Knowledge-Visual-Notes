@@ -16,7 +16,7 @@ export interface MapCrossLinksProps {
 
 /**
  * Renders dashed Bezier cross-link arcs ONLY for currently focused or hovered nodes (`FR-MAP-16`).
- * Uses zero SVG `<filter>`, `pointerEvents="none"`, and high-contrast violet tokens in dark/light.
+ * Uses zero SVG `<filter>`, `pointerEvents="none"`, and the neutral accent, because hues mean branches.
  */
 export function MapCrossLinks({ crossLinks, layout, activeNodeIds, theme }: MapCrossLinksProps) {
   const activeLinks = useMemo(
@@ -27,7 +27,7 @@ export function MapCrossLinks({ crossLinks, layout, activeNodeIds, theme }: MapC
   if (activeLinks.length === 0) return null
 
   const palette = MAP_THEME_PALETTES[theme]
-  const arcColor = palette.branches[4]
+  const arcColor = palette.accent
 
   return (
     <g data-testid="map-cross-links" pointerEvents="none">

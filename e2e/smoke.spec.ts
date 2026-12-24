@@ -13,6 +13,6 @@ test('loads empty app shell without console errors', async ({ page }) => {
 
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Knovites' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Knowledge Map' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Draw what you know as one map' })).toBeVisible()
   expect(errors).toEqual([])
 })

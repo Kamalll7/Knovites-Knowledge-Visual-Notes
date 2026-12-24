@@ -1,5 +1,11 @@
 import type { ComputeVisibleResult } from '@/domain/layout'
 import type { NodeStatus } from '@/domain/schema'
+import {
+  BRANCH_HEXES,
+  assignBranchIndexes,
+  hashBranchIndex,
+  paletteIndexOf,
+} from '@/ui/lib/branch-color'
 
 export type MapThemeMode = 'dark' | 'light'
 
@@ -41,6 +47,9 @@ export interface MapThemePalette {
   readonly fg: string
   readonly fgMuted: string
   readonly accent: string
+  /** Text on `accent`. */
+  readonly accentFg: string
+  readonly danger: string
   readonly status: Readonly<Record<Exclude<NodeStatus, 'none'>, string>>
   readonly branches: readonly [string, string, string, string, string, string, string, string]
 }
@@ -48,52 +57,38 @@ export interface MapThemePalette {
 /** Exact hex values mirrored from `src/ui/tokens.css` (no hexes invented outside tokens). */
 export const MAP_THEME_PALETTES: Readonly<Record<MapThemeMode, MapThemePalette>> = Object.freeze({
   light: Object.freeze({
-    bg: '#f6f8fc',
-    surface: '#ffffff',
-    surface2: '#eef2f8',
-    border: '#d5dce8',
-    fg: '#0f172a',
-    fgMuted: '#475569',
-    accent: '#3451d1',
+    bg: '#e6eee9',
+    surface: '#f7faf8',
+    surface2: '#dae5de',
+    border: '#bccbc2',
+    fg: '#14211c',
+    fgMuted: '#465950',
+    accent: '#17352d',
+    accentFg: '#f7faf8',
+    danger: '#a8321f',
     status: Object.freeze({
-      learning: '#a84c08',
-      practiced: '#1d4ed8',
-      mastered: '#047857',
+      learning: '#8f4c00',
+      practiced: '#1c57ad',
+      mastered: '#0b6b4a',
     }),
-    branches: [
-      '#3b5bdb',
-      '#0f766e',
-      '#be185d',
-      '#b45309',
-      '#6d28d9',
-      '#047857',
-      '#be123c',
-      '#0369a1',
-    ] as const,
+    branches: BRANCH_HEXES.light,
   }),
   dark: Object.freeze({
-    bg: '#0b0e14',
-    surface: '#11151d',
-    surface2: '#171c27',
-    border: '#232a38',
-    fg: '#e6e9f0',
-    fgMuted: '#8a93a6',
-    accent: '#7c9cff',
+    bg: '#12201c',
+    surface: '#192b26',
+    surface2: '#21372f',
+    border: '#3a5449',
+    fg: '#eef3ec',
+    fgMuted: '#a6b8ae',
+    accent: '#f2f0df',
+    accentFg: '#12201c',
+    danger: '#ff9c8c',
     status: Object.freeze({
-      learning: '#fbbf24',
-      practiced: '#60a5fa',
-      mastered: '#34d399',
+      learning: '#ffbe5c',
+      practiced: '#7cc4ff',
+      mastered: '#74dfa2',
     }),
-    branches: [
-      '#7c9cff',
-      '#5eead4',
-      '#f9a8d4',
-      '#fbbf24',
-      '#a78bfa',
-      '#34d399',
-      '#fb7185',
-      '#38bdf8',
-    ] as const,
+    branches: BRANCH_HEXES.dark,
   }),
 })
 
@@ -178,12 +173,20 @@ export function hueDistanceDeg(hexA: string, hexB: string): number {
   return Math.min(diff, 360 - diff)
 }
 
-function hashBranchIndex(id: string, paletteLength: number): number {
-  let h = 2166136261
-  for (let i = 0; i < id.length; i += 1) {
-    h = Math.imul(h ^ id.charCodeAt(i), 16777619)
-  }
-  return (h >>> 0) % paletteLength
+/** A color picked from the palette of one theme is shown as the same hue of the other one. */
+export function chosenColorHex(hex: string, theme: MapThemeMode): string {
+  const index = paletteIndexOf(hex)
+  return index === null ? hex : BRANCH_HEXES[theme][index]!
+}
+
+/** Text color for a solid fill: the theme's own dark or light one, else whichever can be read. */
+export function inkOn(fillHex: string, theme: MapThemeMode): string {
+  const { fg, bg, surface } = MAP_THEME_PALETTES[theme]
+  const candidates = theme === 'dark' ? [bg, fg] : [surface, fg]
+  return (
+    candidates.find((hex) => contrastRatio(hex, fillHex) >= WCAG_AA_TEXT_CONTRAST) ??
+    (contrastRatio('#000000', fillHex) >= WCAG_AA_TEXT_CONTRAST ? '#000000' : '#ffffff')
+  )
 }
 
 /**
@@ -206,6 +209,8 @@ export interface NodeColorStyles {
   readonly fillHex: string
   readonly borderHex: string
   readonly textHex: string
+  /** Smaller text beside the title. */
+  readonly mutedHex: string
   readonly branchIndex: number | null
 }
 
@@ -218,18 +223,10 @@ export function assignMapNodeColors(
   theme: MapThemeMode,
 ): ReadonlyMap<string, NodeColorStyles> {
   const palette = MAP_THEME_PALETTES[theme]
-  const branchCount = palette.branches.length
   const rootNode = visible.nodes[visible.rootId]
   const topLevelIds = rootNode ? [...rootNode.visibleChildIds] : []
 
-  const branchIdxByTopId = new Map<string, number>()
-  let prevIdx = -1
-  for (const topId of topLevelIds) {
-    let idx = hashBranchIndex(topId, branchCount)
-    if (idx === prevIdx) idx = (idx + 1) % branchCount
-    branchIdxByTopId.set(topId, idx)
-    prevIdx = idx
-  }
+  const branchIdxByTopId = assignBranchIndexes(topLevelIds)
 
   const styles = new Map<string, NodeColorStyles>()
   for (const id of visible.orderedIds) {
@@ -238,9 +235,10 @@ export function assignMapNodeColors(
     if (vNode.kind === 'root' || vNode.kind === 'overflow') {
       styles.set(id, {
         accentHex: palette.accent,
-        fillHex: palette.surface2,
-        borderHex: vNode.isFocus ? palette.accent : palette.border,
-        textHex: palette.fg,
+        fillHex: vNode.kind === 'root' ? palette.accent : palette.surface,
+        borderHex: vNode.kind === 'root' ? palette.accent : palette.border,
+        textHex: vNode.kind === 'root' ? palette.accentFg : palette.fg,
+        mutedHex: palette.fgMuted,
         branchIndex: null,
       })
       continue
@@ -249,34 +247,49 @@ export function assignMapNodeColors(
     const branchRootId = vNode.branchRootId ?? (vNode.depth === 1 ? vNode.id : null)
     const branchIdx =
       branchRootId !== null
-        ? (branchIdxByTopId.get(branchRootId) ?? hashBranchIndex(branchRootId, branchCount))
+        ? (branchIdxByTopId.get(branchRootId) ?? hashBranchIndex(branchRootId))
         : 0
     const branchRootNode = branchRootId !== null ? visible.nodes[branchRootId] : undefined
     const inheritedBranchHex =
       branchRootNode && isHexColor(branchRootNode.color)
-        ? branchRootNode.color
+        ? chosenColorHex(branchRootNode.color, theme)
         : palette.branches[branchIdx]!
-    const baseHex = isHexColor(vNode.color) ? vNode.color : inheritedBranchHex
+    const baseHex = isHexColor(vNode.color)
+      ? chosenColorHex(vNode.color, theme)
+      : inheritedBranchHex
     const accentHex = isHexColor(vNode.color)
       ? baseHex
       : accentForDepth(baseHex, vNode.depth, theme)
+    // The main topics carry their color in full, so a branch can be found from afar.
+    if (vNode.depth === 1) {
+      const ink = inkOn(accentHex, theme)
+      styles.set(id, {
+        accentHex,
+        fillHex: accentHex,
+        borderHex: accentHex,
+        textHex: ink,
+        mutedHex: ink,
+        branchIndex: isHexColor(vNode.color) ? null : branchIdx,
+      })
+      continue
+    }
     const tintAlpha = vNode.isFocus
       ? CAPSULE_TINT_ALPHA.focus
       : vNode.isOnFocusPath
         ? CAPSULE_TINT_ALPHA.focusPath
         : CAPSULE_TINT_ALPHA.base
     const fillHex = mixHex(accentHex, palette.surface, tintAlpha)
-    const borderHex = vNode.isFocus
-      ? accentHex
-      : vNode.isOnFocusPath
-        ? mixHex(accentHex, palette.border, 0.72)
-        : palette.border
+    const borderHex =
+      vNode.isFocus || vNode.isOnFocusPath
+        ? accentHex
+        : mixHex(accentHex, palette.bg, vNode.depth === 2 ? 0.6 : 0.34)
 
     styles.set(id, {
       accentHex,
       fillHex,
       borderHex,
       textHex: palette.fg,
+      mutedHex: palette.fgMuted,
       branchIndex: isHexColor(vNode.color) ? null : branchIdx,
     })
   }

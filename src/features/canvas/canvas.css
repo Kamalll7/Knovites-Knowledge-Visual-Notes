@@ -5,7 +5,12 @@
      exactly like edit mode (FR-TXT-08). */
   font-variant-ligatures: none;
   font-feature-settings: 'liga' 0;
-  font-family: var(--font-sans);
+  /* Notes keep their own default font; changing the font of the app must not reflow them. */
+  font-family:
+    'Inter Variable',
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-size: 16px;
   line-height: 1.55;
   color: var(--fg);
@@ -71,7 +76,7 @@
 .knovites-canvas-richtext blockquote {
   margin: 0 0 0.5rem 0;
   padding-left: 0.75rem;
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--branch);
   color: var(--fg-muted);
 }
 
@@ -157,7 +162,7 @@
 }
 
 .knovites-canvas-richtext a {
-  color: var(--accent);
+  color: var(--canvas-text-accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -220,7 +225,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  box-shadow: none;
 }
 
 .react-flow__controls-button {
@@ -432,7 +437,7 @@
   justify-content: center;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background-color: var(--surface-1, var(--card));
+  background-color: var(--surface);
   color: var(--fg-muted);
   cursor: pointer;
 }

@@ -30,6 +30,12 @@ export {
   type TextMeasurerFn,
 } from '@/domain/layout/radial-layout'
 export {
+  DEFAULT_COMPACT_LAYOUT_OPTIONS,
+  compactRadialLayout,
+  nodeBoundaryPoint,
+  type CompactLayoutOptions,
+} from '@/domain/layout/compact-layout'
+export {
   computeHorizontalGeometryDiagnostics,
   computeHorizontalLayout,
   type HorizontalGeometryDiagnostics,

@@ -19,7 +19,9 @@ describe('App shell, routing, theme, toast, and error boundary', () => {
 
   it('defaults to dark theme and renders Map route', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Knowledge Map' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Draw what you know as one map' }),
+    ).toBeInTheDocument()
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
