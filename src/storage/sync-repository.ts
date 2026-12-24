@@ -197,6 +197,13 @@ export async function clearLocalData(db: KnovitesDatabase): Promise<void> {
   })
 }
 
+/** Back to a fresh install: notes, connection with token, preferences, and log (`FR-SET-02`). */
+export async function eraseEverything(db: KnovitesDatabase): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    for (const table of db.tables) await table.clear()
+  })
+}
+
 /** Turns synced notes into new ones, so that they can go to another repository. */
 export async function forgetSyncedVersions(db: KnovitesDatabase): Promise<void> {
   const tables = [db.nodes, db.canvases, db.assets, db.pendingDeletes, db.syncState]

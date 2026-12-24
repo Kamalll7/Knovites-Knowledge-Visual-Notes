@@ -174,7 +174,7 @@ export function MapHudControls({
                 type="button"
                 size="sm"
                 variant="outline"
-                aria-label="Recenter on focused node"
+                aria-label="Focus on the current node"
                 data-testid="map-recenter"
                 onClick={onRecenterFocus}
                 className="h-7 gap-1 px-2 text-xs"

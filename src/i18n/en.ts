@@ -6,9 +6,7 @@ export const en = {
   },
   nav: {
     map: 'Map',
-    sampleNode: 'Sample Node',
     settings: 'Settings',
-    breadcrumbRoot: 'Root',
     primaryNavLabel: 'Primary navigation',
   },
   theme: {
@@ -47,8 +45,6 @@ export const en = {
     pendingTitle: 'Pending files',
     nothingPending: 'Nothing to send.',
     deleted: 'delete',
-    logTitle: 'Log',
-    logEmpty: 'No entries yet.',
     autoSync: 'Sync automatically',
     autoSyncChoice: {
       0: 'Off',
@@ -84,18 +80,6 @@ export const en = {
       large: 'Large file (over 25 MB). It was sent, but makes the repository slow.',
       'path-taken': 'Not sent: GitHub has a file with the name of this folder. Rename one of them.',
     },
-    logCode: {
-      sync_connected: 'Connected',
-      sync_pushed: 'Sent',
-      sync_pulled: 'Received changes from GitHub',
-      sync_merged: 'Merged both versions',
-      sync_kept_local_node: 'Kept, although deleted on GitHub',
-      sync_renamed_folder: 'Folder renamed, name was taken',
-      sync_repaired_duplicate_id: 'Duplicate ID repaired',
-      sync_broke_cycle: 'Moved back, notes would contain each other',
-      sync_invalid_remote_file: 'Unreadable file on GitHub, left as it is',
-      sync_conflict: 'Conflict',
-    } as Record<string, string>,
     toast: {
       pulled: 'Updated from GitHub',
       conflictTitle: 'Changes need your decision',
@@ -106,6 +90,124 @@ export const en = {
       savedLocally: 'Saved in this browser',
       savedLocallyBody: 'Connect GitHub in Settings to keep a copy there.',
     },
+  },
+  log: {
+    title: 'Log',
+    empty: 'No entries yet.',
+    copy: 'Copy log',
+    copied: 'Log copied',
+    copyFailed: 'The browser did not allow copying.',
+    level: { info: 'Info', warn: 'Warning', error: 'Error' },
+    code: {
+      sync_connected: 'Connected',
+      sync_pushed: 'Sent',
+      sync_pulled: 'Received changes from GitHub',
+      sync_merged: 'Merged both versions',
+      sync_kept_local_node: 'Kept, although deleted on GitHub',
+      sync_renamed_folder: 'Folder renamed, name was taken',
+      sync_repaired_duplicate_id: 'Duplicate ID repaired',
+      sync_broke_cycle: 'Moved back, notes would contain each other',
+      sync_invalid_remote_file: 'Unreadable file on GitHub, left as it is',
+      sync_conflict: 'Conflict',
+      view_error: 'Error while showing a view',
+      app_error: 'Unexpected error',
+      storage_write_failed: 'Could not save in this browser',
+      storage_retry_failed: 'Could not save in this browser',
+      storage_soft_delete_failed: 'Could not delete in this browser',
+      storage_finalize_delete_failed: 'Could not delete in this browser',
+      storage_undo_failed: 'Could not undo the deletion',
+    } as Record<string, string>,
+  },
+  exportZip: {
+    progress: (done: number, total: number) =>
+      total === 0 ? 'Preparing…' : `${done} of ${total} files`,
+    done: (n: number) => `Exported ${n} ${n === 1 ? 'file' : 'files'}`,
+    incomplete: (n: number) => `Exported without ${n} ${n === 1 ? 'file' : 'files'}`,
+    incompleteBody:
+      'They are only on GitHub and could not be downloaded. Connect to GitHub and export again for a complete copy.',
+    failed: 'The export did not work',
+    failedBody: 'Your notes are unchanged. Try again, or free some disk space first.',
+  },
+  shortcuts: {
+    title: 'Keyboard shortcuts',
+    description: 'Press ? on any page to see this list.',
+    groups: [
+      {
+        title: 'Everywhere',
+        items: [
+          ['Mod K', 'Search and commands'],
+          ['Mod S', 'Save and sync now'],
+          ['?', 'Keyboard shortcuts'],
+        ],
+      },
+      {
+        title: 'Search',
+        items: [
+          ['Enter', 'Open the result'],
+          ['Alt Enter', 'Open it the other way: map or page'],
+        ],
+      },
+      {
+        title: 'Radial map',
+        items: [
+          ['↑', 'Go to parent'],
+          ['↓', 'Go to first child'],
+          ['← →', 'Go to previous or next sibling'],
+        ],
+      },
+      {
+        title: 'Horizontal map',
+        items: [
+          ['←', 'Go to parent'],
+          ['→', 'Go to first child'],
+          ['↑ ↓', 'Go to previous or next sibling'],
+        ],
+      },
+      {
+        title: 'Both maps',
+        items: [
+          ['Enter', 'Open the page'],
+          ['Esc', 'Back to the parent'],
+          ['/', 'Search'],
+        ],
+      },
+      {
+        title: 'Canvas',
+        items: [
+          ['T', 'Text tool'],
+          ['I', 'Add an image'],
+          ['H', 'Hand tool'],
+          ['Space drag', 'Move the view'],
+          ['Mod scroll', 'Zoom'],
+          ['Shift 1', 'Show everything'],
+          ['Mod Z', 'Undo'],
+          ['Mod Shift Z', 'Redo'],
+        ],
+      },
+      {
+        title: 'Selected elements',
+        items: [
+          ['Enter', 'Edit the text'],
+          ['Shift click', 'Add to the selection'],
+          ['← ↑ ↓ →', 'Move by 1 px, with Shift by 10 px'],
+          ['Mod D', 'Duplicate'],
+          ['Mod C', 'Copy'],
+          ['Mod V', 'Paste'],
+          ['] [', 'Bring forward or send backward'],
+          ['Del', 'Delete'],
+        ],
+      },
+      {
+        title: 'Text',
+        items: [
+          ['Mod B', 'Bold'],
+          ['Mod I', 'Italic'],
+          ['Mod U', 'Underline'],
+          ['Mod Shift S', 'Strikethrough'],
+          ['Esc', 'Finish editing'],
+        ],
+      },
+    ],
   },
   conflicts: {
     title: 'Resolve conflicts',
@@ -209,16 +311,6 @@ export const en = {
   },
   map: {
     title: 'Knowledge Map',
-    subtitle: 'Visual tree map placeholder. Interactive radial and tree layouts arrive in M3.',
-    previewNodeTitle: 'ret2win',
-    previewNodeMeta: 'PWN · Buffer Overflow · practiced',
-    statusLabel: 'Status',
-    statuses: {
-      learning: 'Learning',
-      practiced: 'Practiced',
-      mastered: 'Mastered',
-    },
-    branchPaletteTitle: 'Branch palette tokens',
   },
   search: {
     label: 'Search nodes and commands',
@@ -231,7 +323,6 @@ export const en = {
     newNodePlaceholder: 'Title of the new node',
     newNodeUnder: 'Will be added under',
     readOnly: 'This tab is read-only',
-    notAvailableYet: 'Not available yet',
     notConnected: 'GitHub is not connected',
     hintMap: 'Enter to focus on the map, Alt+Enter to open the page',
     hintPage: 'Enter to open the page, Alt+Enter to focus on the map',
@@ -244,6 +335,7 @@ export const en = {
       openSettings: 'Open settings',
       toggleTheme: 'Toggle theme',
       exportZip: 'Export zip',
+      shortcuts: 'Keyboard shortcuts',
     },
   },
   nodePage: {
@@ -251,19 +343,11 @@ export const en = {
     loadFailedBody:
       'Its content is still on GitHub and could not be downloaded, or this browser could not read it. Nothing was changed.',
     retry: 'Try again',
-    titlePrefix: 'Node',
     homeBadge: 'Home page',
-    subtitle: 'Freeform node canvas workspace.',
-    homeSubtitle: 'Workspace Home page (virtual root).',
     backToMap: 'Back to map',
-    canvasPlaceholderTitle: 'Freeform Canvas',
-    canvasPlaceholderBody: 'Text boxes and images live here in a pannable, zoomable workspace.',
-    homeCanvasLazyBody:
-      'Home canvas is empty and will be created lazily at canvas.json on first edit.',
-    homeCanvasReadyBody: 'Home canvas is persisted at canvas.json.',
     loadingCanvas: 'Loading canvas…',
     notFoundTitle: 'Node not found',
-    notFoundDescription: 'No node with this ID exists in the local workspace.',
+    notFoundDescription: 'It may have been deleted, or the link is wrong.',
     sidePanelTitle: 'Inspector',
     showPanel: 'Show panel',
     hidePanel: 'Hide panel',
@@ -318,12 +402,12 @@ export const en = {
     idCopied: 'Copied',
     folder: 'Folder',
     readonlyCorrupt:
-      'This canvas is marked corrupt and opened read-only so existing repository data is never overwritten.',
+      'A file of this page could not be read, so it is read-only and nothing gets overwritten. Repair the file on GitHub or restore an older version there.',
     readonlyNewerSchemaPrefix:
-      'This canvas uses a newer schema version and is opened read-only to prevent data loss:',
+      'This page was made with a newer version of Knovites and is read-only so that nothing gets lost. File format',
     saveStatus: {
       idle: 'Ready',
-      lazyEmpty: 'Empty (not yet created)',
+      lazyEmpty: 'Empty',
       saving: 'Saving…',
       saved: 'Saved',
       error: 'Save failed',
@@ -335,11 +419,10 @@ export const en = {
     emptyTitle: 'Empty canvas',
     emptyBody: 'Add a text box to start capturing notes on this canvas.',
     homeEmptyBody:
-      'Your Home canvas is empty. No root canvas.json is written until you add your first note.',
+      'Home is a good place for an overview, or for notes that belong to no single topic.',
     grid: 'Dotted background',
     addImage: 'Add image',
     emptyNotePlaceholder: 'Empty note…',
-    imagePlaceholderTitle: 'Image asset',
     image: {
       loading: 'Loading image…',
       missing: 'Image unavailable',
@@ -427,15 +510,13 @@ export const en = {
   },
   settings: {
     title: 'Settings',
-    subtitle: 'Appearance, local workspace, and GitHub connection preferences.',
+    subtitle: 'Everything here applies to this browser only.',
     appearanceTitle: 'Appearance',
-    appearanceDescription: 'Choose your preferred color theme. Dark is the default.',
-    toastTestTitle: 'Notifications',
-    toastTestDescription: 'Verify accessible toast alerts in the current theme.',
-    triggerToastButton: 'Show sample toast',
-    sampleToastTitle: 'Workspace ready',
-    sampleToastBody: 'Local design tokens and notifications are active.',
-    connectionTitle: 'GitHub Connection',
+    appearanceDescription: 'Dark is the default.',
+    layoutLabel: 'Map layout',
+    layoutRadial: 'Radial',
+    layoutHorizontal: 'Horizontal',
+    connectionTitle: 'GitHub connection',
     connectionBody: 'Not connected. Notes are only in this browser.',
     connectedTo: 'Connected to',
     branch: 'branch',
@@ -452,6 +533,33 @@ export const en = {
     disconnectIncomplete:
       'Some pages were not downloaded yet. They stay on GitHub but cannot be opened here until you connect again.',
     demoActive: 'You are looking at demo notes.',
+    exportTitle: 'Export',
+    exportBody:
+      'All notes and images as a zip file, with the same folders and files as in the repository.',
+    exportButton: 'Export zip',
+    storageTitle: 'Storage',
+    storageNotes: (n: number) => `${n} ${n === 1 ? 'note' : 'notes'} in this browser.`,
+    storageUsed: (used: string, quota: string) => `${used} used of ${quota} available`,
+    storagePersistent: 'The browser keeps this data until you delete it.',
+    storageTemporary:
+      'The browser may delete this data when disk space runs low. Sync with GitHub to be safe.',
+    storageUnknown: 'This browser does not say how much space is used.',
+    logBody:
+      'The last 100 events in this browser. The log never contains your token or the text of your notes.',
+    resetTitle: 'Reset local data',
+    resetBody:
+      'Removes everything Knovites keeps in this browser: notes, token, settings, and log. Nothing on GitHub is deleted.',
+    resetButton: 'Reset local data',
+    resetDialogTitle: 'Reset local data?',
+    resetConnected:
+      'Your notes on GitHub stay. To see them here again, connect again with a token.',
+    resetLocalOnly:
+      'You are not connected to GitHub. Export a zip first if you want to keep anything.',
+    resetPending: (n: number) =>
+      `${n === 1 ? '1 file has' : `${n} files have`} changes that are not on GitHub. They will be lost.`,
+    resetNotes: (n: number) => `${n === 1 ? '1 note' : `${n} notes`} will be lost.`,
+    resetConfirm: 'To confirm, type',
+    resetFailed: 'The data could not be removed. Close other tabs with Knovites and try again.',
   },
   toast: {
     closeLabel: 'Dismiss notification',
@@ -466,7 +574,7 @@ export const en = {
   },
   notFound: {
     title: 'Page not found',
-    description: 'The requested route does not exist. Return to the knowledge map.',
+    description: 'There is nothing at this address.',
     backToMap: 'Back to map',
   },
   storageBanner: {
@@ -476,20 +584,18 @@ export const en = {
     unsavedBadge: 'Unsaved in memory',
     retryButton: 'Retry',
     readonlyTitle: 'Read-only tab',
-    readonlyDescription:
-      'Another tab currently holds write access to this workspace. Editing is disabled here to prevent data conflicts.',
+    readonlyDescription: 'Knovites is open in another tab, and only one tab can edit at a time.',
     takeOverButton: 'Take over',
-    locksUnsupportedTitle: 'Single-tab mode (Web Locks unavailable)',
+    locksUnsupportedTitle: 'Use only one tab',
     locksUnsupportedDescription:
-      'Multi-tab lock protection is unsupported in this browser context. Avoid editing in multiple tabs at the same time.',
+      'This browser cannot tell when Knovites is open twice. Edit in one tab only.',
   },
   undoToast: {
     deletedPrefix: 'Deleted',
     undoButton: 'Undo',
     restoredPrefix: 'Restored to',
-    restoredSlugChangedDescription:
-      'Assigned a unique slug because the original path was occupied.',
+    restoredSlugChangedDescription: 'Its folder has a new name because the old one is taken.',
     restoredParentMovedDescription:
-      'Placed under the parent at its updated path or promoted to root.',
+      'It moved with its parent, or to the top level if the parent is gone.',
   },
 } as const

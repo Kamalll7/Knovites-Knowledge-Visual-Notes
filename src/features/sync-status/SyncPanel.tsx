@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
+import { LogList, type LogEntry } from '@/app/LogList'
 import { useSync } from '@/app/sync/sync-context'
-import { AUTO_SYNC_CHOICES, selectSyncStatus } from '@/app/sync/sync-store'
+import { AutoSyncSelect } from '@/app/sync/AutoSyncSelect'
+import { selectSyncStatus } from '@/app/sync/sync-store'
 import { useWorkspaceStore } from '@/app/workspace-context'
-import { formatSyncTime } from '@/features/sync-status/format'
+import { formatSyncTime } from '@/ui/lib/format-time'
 import { SyncProgress } from '@/features/sync-status/SyncProgress'
 import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
-import { cn } from '@/ui/lib/utils'
 import {
   Dialog,
   DialogContent,
@@ -14,9 +15,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/ui/components/dialog'
-
-type LogEntry = Awaited<ReturnType<ReturnType<typeof useLoadLog>>>[number]
-const useLoadLog = () => useSync((s) => s.loadLog)
 
 export interface SyncPanelProps {
   readonly onClose: () => void
@@ -27,7 +25,7 @@ export interface SyncPanelProps {
 /** Pending files, log, errors, and manual actions (`FR-SYNC-01`). */
 export function SyncPanel({ onClose, onReviewConflicts, onChangeToken }: SyncPanelProps) {
   const state = useSync((s) => s)
-  const loadLog = useLoadLog()
+  const { loadLog } = state
   const readOnly = useWorkspaceStore((s) => s.isReadOnlyTab || s.storageError !== null)
   const status = selectSyncStatus(state)
   const { connection, pending, problem, conflicts, notices, running, paused, importing } = state
@@ -108,20 +106,9 @@ export function SyncPanel({ onClose, onReviewConflicts, onChangeToken }: SyncPan
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void state.pullOnly()}>
             {en.sync.pullOnly}
           </Button>
-          <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-            {en.sync.autoSync}
-            <select
-              value={state.autoSyncSeconds}
-              onChange={(event) => void state.setAutoSyncSeconds(Number(event.target.value))}
-              className="h-7 rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              {AUTO_SYNC_CHOICES.map((seconds) => (
-                <option key={seconds} value={seconds}>
-                  {en.sync.autoSyncChoice[seconds]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="ml-auto">
+            <AutoSyncSelect />
+          </div>
         </div>
 
         <div className="min-h-0 space-y-4 overflow-y-auto">
@@ -160,28 +147,8 @@ export function SyncPanel({ onClose, onReviewConflicts, onChangeToken }: SyncPan
           </section>
 
           <section>
-            <h3 className="text-xs font-medium">{en.sync.logTitle}</h3>
-            {log.length === 0 ? (
-              <p className="mt-1 text-xs text-muted-foreground">{en.sync.logEmpty}</p>
-            ) : (
-              <ul className="mt-1 max-h-48 space-y-1 overflow-y-auto text-xs text-muted-foreground">
-                {log.map((entry) => (
-                  <li key={entry.id} className="flex gap-2">
-                    <time className="shrink-0 tabular-nums" dateTime={entry.timestamp}>
-                      {formatSyncTime(entry.timestamp)}
-                    </time>
-                    <span
-                      className={cn(
-                        'min-w-0 break-words',
-                        entry.level === 'error' && 'text-destructive',
-                      )}
-                    >
-                      {[en.sync.logCode[entry.code], entry.message].filter(Boolean).join(': ')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h3 className="text-xs font-medium">{en.log.title}</h3>
+            <LogList entries={log} />
           </section>
         </div>
       </DialogContent>

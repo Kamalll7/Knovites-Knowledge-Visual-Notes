@@ -933,7 +933,7 @@ describe('app/store (Zustand + immer + IndexedDB persistence) [T2.2]', () => {
     render(<App workspaceStore={store} />)
     const notice = await screen.findByTestId('locks-unsupported-banner')
     expect(notice).toHaveAttribute('role', 'status')
-    expect(notice.textContent).toContain('Web Locks unavailable')
+    expect(notice.textContent).toContain('Use only one tab')
 
     // Local editing still works in single-session mode
     const created = await store.getState().createNode({ title: 'Solo Note', parentId: null })

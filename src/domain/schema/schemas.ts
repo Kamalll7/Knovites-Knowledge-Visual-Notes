@@ -1,4 +1,7 @@
 import { z } from 'zod'
+
+// The Content Security Policy forbids generated code, which Zod would otherwise try first.
+z.config({ jitless: true })
 import { sanitizeTipTapDoc } from '@/domain/schema/tiptap'
 import {
   ASSET_PATH_REGEX,

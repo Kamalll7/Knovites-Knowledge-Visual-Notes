@@ -284,7 +284,7 @@ test('4. a node.json broken by hand is marked and never overwritten', async ({ p
   await page.goto(`/#/n/${PWN}`)
   await expect(async () => {
     await comeBack(page)
-    await expect(page.getByText(/is marked corrupt and opened read-only/)).toBeVisible({
+    await expect(page.getByText(/could not be read, so it is read-only/)).toBeVisible({
       timeout: 4000,
     })
   }).toPass()

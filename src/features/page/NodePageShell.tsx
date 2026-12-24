@@ -212,13 +212,7 @@ export function NodePageShell({
                     <span aria-hidden="true">/</span>
                     <span className="font-medium text-foreground">{view.title}</span>
                   </>
-                ) : (
-                  <>
-                    <span>{en.nav.breadcrumbRoot}</span>
-                    <span aria-hidden="true">/</span>
-                    <span className="font-mono text-foreground">{view.nodeId}</span>
-                  </>
-                )}
+                ) : null}
               </nav>
 
               <div className="flex flex-wrap items-center gap-2">

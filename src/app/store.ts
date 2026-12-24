@@ -2,6 +2,7 @@ import { castDraft } from 'immer'
 import { createStore, type StoreApi } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import { createIdGenerator, nowUtcIso } from '@/app/clock-id'
+import { describeError } from '@/app/error-report'
 import {
   ASSET_PATH_REGEX,
   createEmptyCanvas,
@@ -274,6 +275,8 @@ export interface WorkspaceStoreState {
     conflict: MergeConflict,
     choice: ConflictChoice,
   ) => Promise<StoreOperationResult>
+  /** Adds an unexpected error to the local log (`FR-SET-04`), without its message. */
+  reportError: (code: string, error: unknown) => void
   dispose: () => void
 }
 
@@ -1171,6 +1174,17 @@ export function createWorkspaceStore(deps: WorkspaceStoreDeps): WorkspaceStoreAp
           } finally {
             open()
           }
+        },
+
+        reportError: (code, error) => {
+          const entry = {
+            timestamp: getNow(),
+            level: 'error',
+            code,
+            message: describeError(error),
+          } as const
+          // Without storage there is no log either; the error itself is already on the screen.
+          deps.storage.appendErrorLog(entry).catch(() => {})
         },
 
         refreshCanvasIndex: async () => {

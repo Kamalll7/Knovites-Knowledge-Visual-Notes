@@ -14,12 +14,27 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: 'production.spec.ts',
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      // The Content Security Policy exists only in a build.
+      name: 'production',
+      testMatch: 'production.spec.ts',
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4174' },
+    },
   ],
-  webServer: {
-    command: 'pnpm dev --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'pnpm dev --host 127.0.0.1 --port 4173 --strictPort',
+      url: 'http://127.0.0.1:4173',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command:
+        'pnpm exec vite build && pnpm exec vite preview --host 127.0.0.1 --port 4174 --strictPort',
+      url: 'http://127.0.0.1:4174',
+      reuseExistingServer: false,
+    },
+  ],
 })

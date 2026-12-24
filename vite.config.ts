@@ -1,10 +1,41 @@
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+/**
+ * `docs/spec-ui-nfr.md` §7.3. Only in builds: the dev server needs inline scripts for hot reload.
+ * Inline styles are needed by TipTap and Radix, which add small style elements while running.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://api.github.com",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'knovites-csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY },
+        injectTo: 'head-prepend',
+      },
+    ],
+  }
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), contentSecurityPolicy()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
@@ -15,6 +46,7 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       '@xyflow/react',
+      'fflate',
       '@tiptap/core',
       '@tiptap/static-renderer/pm/react',
       '@tiptap/starter-kit',

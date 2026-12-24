@@ -1,6 +1,8 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Component, type ContextType, type ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Link } from 'react-router'
+import { describeError } from '@/app/error-report'
+import { WorkspaceStoreContext } from '@/app/workspace-context'
 import { en } from '@/i18n/en'
 import { Button } from '@/ui/components/button'
 
@@ -15,6 +17,9 @@ interface ErrorBoundaryState {
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  static contextType = WorkspaceStoreContext
+  declare context: ContextType<typeof WorkspaceStoreContext>
+
   state: ErrorBoundaryState = {
     hasError: false,
     message: '',
@@ -27,9 +32,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    // Log only non-sensitive error metadata (never tokens or note contents)
-    console.error('[ErrorBoundary]', error.name, error.message, info.componentStack)
+  componentDidCatch(error: Error) {
+    console.error('[ErrorBoundary]', describeError(error))
+    this.context?.getState().reportError('view_error', error)
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryProps) {

@@ -6,6 +6,8 @@ export interface ToastInput {
   description?: string
   variant?: ToastVariant
   durationMs?: number
+  /** Shows how much time is left, for actions that expire (`docs/spec-ui-nfr.md` §8.3). */
+  countdown?: boolean
   action?: {
     label: string
     altText: string

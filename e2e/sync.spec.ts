@@ -7,7 +7,7 @@ import {
   connectToNotes,
   fillConnectForm,
   nodeFile,
-  useFakeGitHub,
+  serveFakeGitHub,
 } from './sync-helpers'
 
 const SCREENS_DIR = process.env.KNOVITES_SCREENS_DIR || 'test-results/sync-screens'
@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize(VIEWPORT)
   github = new FakeGitHub()
-  await useFakeGitHub(page, github)
+  await serveFakeGitHub(page, github)
 })
 test.afterEach(() => {
   expect(errors).toEqual([])

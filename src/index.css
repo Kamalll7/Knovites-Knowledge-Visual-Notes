@@ -63,3 +63,26 @@
     outline-offset: 2px;
   }
 }
+
+/* Micro-interactions (docs/spec-ui-nfr.md §8.3) */
+@keyframes toast-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+.toast-countdown {
+  transform-origin: left;
+  animation: toast-countdown linear forwards;
+}
+
+@keyframes sync-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+.sync-pulse {
+  animation: sync-pulse 700ms var(--ease-standard) 1;
+}

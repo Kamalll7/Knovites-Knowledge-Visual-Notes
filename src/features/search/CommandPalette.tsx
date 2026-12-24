@@ -2,6 +2,7 @@ import { ChevronLeft, CornerDownLeft, Search } from 'lucide-react'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { useExportZip } from '@/app/export/useExportZip'
 import { buildMapFocusState } from '@/app/map-focus'
 import { useMapOrientationPreference } from '@/app/map-preferences'
 import { useSync } from '@/app/sync/sync-context'
@@ -32,7 +33,9 @@ const NEW_NODE_TITLE_MAX = 200
 
 function PaletteBody({
   onClose,
+  onShowShortcuts,
 }: {
+  readonly onShowShortcuts: () => void
   /** `leaving` is true when the choice shows something else, so focus should not go back. */
   readonly onClose: (leaving: boolean) => void
 }) {
@@ -44,9 +47,11 @@ function PaletteBody({
   const homeTitle = useWorkspaceStore((s) => s.rootHome.title)
   const mapFocusId = useWorkspaceStore((s) => s.mapFocusId)
   const readOnly = useWorkspaceStore((s) => s.isReadOnlyTab || s.storageError !== null)
+  const storageBroken = useWorkspaceStore((s) => s.storageError !== null)
   const createNode = useWorkspaceStore((s) => s.createNode)
   const connected = useSync((s) => s.connection !== null)
   const syncNow = useSync((s) => s.syncNow)
+  const exportZip = useExportZip()
 
   const [mode, setMode] = useState<'search' | 'new-node'>('search')
   const [query, setQuery] = useState('')
@@ -137,8 +142,19 @@ function PaletteBody({
     {
       id: 'export-zip',
       label: en.search.commands.exportZip,
-      unavailable: en.search.notAvailableYet,
-      run: () => {},
+      ...(storageBroken ? { unavailable: en.storageBanner.errorTitle } : {}),
+      run: () => {
+        onClose(false)
+        void exportZip()
+      },
+    },
+    {
+      id: 'shortcuts',
+      label: en.search.commands.shortcuts,
+      run: () => {
+        onClose(true)
+        onShowShortcuts()
+      },
     },
   ]
 
@@ -386,7 +402,9 @@ export function CommandPalette({
   open,
   onOpenChange,
   onReturnFocus,
+  onShowShortcuts,
 }: {
+  readonly onShowShortcuts: () => void
   readonly open: boolean
   /** Puts focus back where it was; called when nothing else took over. */
   readonly onReturnFocus: () => void
@@ -418,6 +436,7 @@ export function CommandPalette({
         >
           <RadixDialog.Title className="sr-only">{en.search.label}</RadixDialog.Title>
           <PaletteBody
+            onShowShortcuts={onShowShortcuts}
             onClose={(leaving) => {
               leavingRef.current = leaving
               onOpenChange(false)

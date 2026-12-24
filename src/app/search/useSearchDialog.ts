@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
-const TYPING_TARGETS =
+/** Places where a plain key is text, or belongs to a dialog. */
+export const TYPING_TARGETS =
   'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="dialog"]'
 
 /**
