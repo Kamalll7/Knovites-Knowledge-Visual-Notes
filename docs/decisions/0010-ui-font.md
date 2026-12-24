@@ -1,7 +1,7 @@
 # 0010 — Font UI (`@fontsource-variable/atkinson-hyperlegible-next`)
 
 - **Tanggal:** 2026-12-24
-- **Status:** diusulkan, menunggu persetujuan pemilik (PRD §3 menyebut "Inter ... dan 1-2 lainnya", §8.1 menyebut Inter)
+- **Status:** diterima (pemilik menyetujui rilisnya 2026-12-24; sebelumnya PRD §3 dan §8.1 menyebut Inter untuk UI)
 - **Task terkait:** perombakan visual / `spec-ui-nfr.md` §8.1
 
 ## Konteks
