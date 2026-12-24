@@ -7,8 +7,8 @@ Dua bagian: pertanyaan untuk pemilik (diisi pemilik), dan catatan temuan agent (
 Nama produk sudah ditetapkan: **Knovites (Knowledge Visual Notes)**.
 
 1. **Nama repo.** Nama repo aplikasi (usulan: `knovites`) dan repo knowledge pribadi (usulan: `knovites-knowledge`, privat). Jawaban: repo aplikasi bernama Knovites dan **publik** (dikonfirmasi 2026-11-21). Catatan: di GitHub repo ini kini bernama `Knovites-Knowledge-Visual-Notes` (terlihat dari redirect saat push; remote lokal masih `Knovites`); perlu dikonfirmasi pemilik apakah rename itu disengaja, lalu remote lokal dan README diselaraskan. Repo knowledge pribadi: belum dijawab.
-2. **Lisensi** repo aplikasi (usulan: MIT). Jawaban: nanti dipikirkan setelah jadi. Catatan: selama belum ada berkas LICENSE, repo publik berarti semua hak dicadangkan.
-3. **Hosting:** GitHub Pages atau Cloudflare Pages. Dibutuhkan sebelum M8. Jawaban (2026-11-21): ditunda sampai M8. Kecenderungan awal: GitHub Pages (repo aplikasi publik, jadi tersedia tanpa paket berbayar).
+2. **Lisensi** repo aplikasi (usulan: MIT). Jawaban (2026-12-24): MIT.
+3. **Hosting:** GitHub Pages atau Cloudflare Pages. Dibutuhkan sebelum M8. Jawaban (2026-12-24): GitHub Pages.
 4. **Root virtual:** perlu halaman catatan sendiri (home)? Default: tidak. Jawaban (2026-11-21): **ya**, root punya halaman home. **[Diputuskan pemilik 2026-11-21: Opsi 1]** — `canvas.json` + `assets/` opsional di akar repo knowledge; root tetap virtual; ID kanonik `'__root__'`. Detail kajian implementasi lihat entri "Bentuk data halaman home root" di bawah.
 5. **Bahasa UI:** default English, setuju? Jawaban: Setuju
 6. **Referensi gaya visual peta:** 2-3 contoh tampilan yang disukai (tautan atau screenshot), untuk menyetel palet dan gaya node. **Dibutuhkan sebelum spike S3.** Jawaban: di Image_reference_1 dan 2 (deskripsi per gambar masih diperlukan)
@@ -74,6 +74,18 @@ Format entri:
 - Keputusan sementara (opsi paling sederhana):
 - Perlu keputusan pemilik: ya/tidak
 ```
+
+### 2026-12-24 — Rilis v0.1 (M8)
+
+- Task: T8.1
+- Keputusan sementara (opsi paling sederhana):
+  1. **Deploy dijalankan manual** (workflow `Deploy`) dan mengulang seluruh CI lebih dulu. Merge ke `main` tidak langsung mengubah situs yang dipakai orang.
+  2. **Path aset relatif** (`base: './'`), jadi satu build berjalan di domain maupun subfolder. Tes `production` berjalan di subfolder.
+  3. **Lisensi pihak ketiga** ikut dalam build: `licenses.md` dibuat Vite, `font-licenses.txt` ditulis tangan karena Vite tidak mencatat font.
+  4. **Favicon** ditambahkan supaya browser tidak meminta file yang tidak ada.
+- Temuan untuk setelah v0.1: tombol **Fit** pada peta demo berhenti di skala 52%. Karena teks di bawah 11 px disembunyikan (keputusan T3.5), peta tampil tanpa label dan cabangnya terlipat. Usulan: batasi Fit pada skala yang labelnya masih terbaca.
+- Risiko yang perlu diketahui: situs GitHub Pages dalam satu akun berbagi origin, jadi situs lain di akun yang sama bisa membaca IndexedDB Knovites, termasuk token. Saat ini akun pemilik tidak punya situs Pages lain. Domain sendiri atau Cloudflare Pages menghilangkan risiko ini. Tertulis di README.
+- Perlu keputusan pemilik: tidak
 
 ### 2026-12-23 — Export, settings, dan polish (M7)
 

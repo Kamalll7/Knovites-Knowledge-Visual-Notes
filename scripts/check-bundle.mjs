@@ -16,7 +16,7 @@ if (!fs.existsSync(indexHtmlPath)) {
 
 const indexHtml = fs.readFileSync(indexHtmlPath, 'utf8')
 const initialAssetRefs = new Set()
-const refPattern = /(?:src|href)=["']\/?(assets\/[^"']+\.(?:js|css))["']/g
+const refPattern = /(?:src|href)=["'](?:\.?\/)?(assets\/[^"']+\.(?:js|css))["']/g
 for (const match of indexHtml.matchAll(refPattern)) {
   initialAssetRefs.add(match[1])
 }

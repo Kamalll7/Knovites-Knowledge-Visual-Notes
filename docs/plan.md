@@ -207,9 +207,9 @@ Semua task M6 mengikuti hasil spike S1 (`docs/spikes/s1-github.md`). Jika ada pe
 - **T7.1** Export zip (dan import bila P1) (FR-EXP).
 - **T7.2** Halaman settings (FR-SET-01, 02).
 - **T7.3** Dialog pintasan, state kosong, copywriting, audit aksesibilitas (axe di e2e), cek budget bundle, viewer log error (FR-SET-03, 04, `spec-ui-nfr.md` §7).
-- **Done when:** e2e E12 hijau, audit aksesibilitas tanpa pelanggaran serius, budget bundle terpenuhi. *Status 2026-12-23: T7.1–T7.3 selesai di branch lokal `m7-polish`. E12 hijau, axe tanpa pelanggaran di kedua tema, bundle awal 309,16 KB dari 600 KB. Import zip (FR-EXP-02, P1) ditunda sampai setelah v0.1.*
+- **Done when:** e2e E12 hijau, audit aksesibilitas tanpa pelanggaran serius, budget bundle terpenuhi. *Status 2026-12-23: T7.1–T7.3 selesai, PR #4 sudah di-merge. E12 hijau, axe tanpa pelanggaran di kedua tema, bundle awal 309,16 KB dari 600 KB. Import zip (FR-EXP-02, P1) ditunda sampai setelah v0.1.*
 
 ### M8 — Rilis v0.1
 
 - **T8.1** README (apa ini, quickstart, cara membuat token, deploy ke GitHub Pages atau Cloudflare Pages, catatan keamanan token), LICENSE, CONTRIBUTING, workflow deploy, tag `v0.1.0`.
-- **Done when:** pemilik membuka situs yang sudah ter-deploy, menyambungkan repo privat, dan mencatat satu materi nyata dari awal sampai tersimpan di GitHub (S5).
+- **Done when:** pemilik membuka situs yang sudah ter-deploy, menyambungkan repo privat, dan mencatat satu materi nyata dari awal sampai tersimpan di GitHub (S5). *Status 2026-12-24: README, LICENSE, CONTRIBUTING, dan workflow deploy selesai di branch `m8-release`. Belum: deploy pertama, uji coba pemilik, tag `v0.1.0`.*

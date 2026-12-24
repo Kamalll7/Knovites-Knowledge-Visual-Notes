@@ -79,7 +79,7 @@ export async function fillConnectForm(page: Page, github: FakeGitHub, token = gi
 
 /** Connects to a repository that already has notes, from the welcome screen. */
 export async function connectToNotes(page: Page, github: FakeGitHub) {
-  await page.goto('/')
+  await page.goto('./')
   await page.getByRole('button', { name: 'Connect GitHub', exact: true }).click()
   await fillConnectForm(page, github)
   await page.getByRole('button', { name: 'Done' }).click()
