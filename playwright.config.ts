@@ -18,10 +18,10 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
-      // The Content Security Policy exists only in a build.
+      // The Content Security Policy exists only in a build. Served from a folder, as on GitHub Pages.
       name: 'production',
       testMatch: 'production.spec.ts',
-      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4174' },
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4174/some/folder/' },
     },
   ],
   webServer: [
@@ -32,8 +32,8 @@ export default defineConfig({
     },
     {
       command:
-        'pnpm exec vite build && pnpm exec vite preview --host 127.0.0.1 --port 4174 --strictPort',
-      url: 'http://127.0.0.1:4174',
+        'pnpm exec vite build && pnpm exec vite preview --base /some/folder/ --host 127.0.0.1 --port 4174 --strictPort',
+      url: 'http://127.0.0.1:4174/some/folder/',
       reuseExistingServer: false,
     },
   ],

@@ -35,6 +35,12 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
+  // Relative, so that the same build works at the root of a domain and in a folder (GitHub Pages).
+  base: './',
+  build: {
+    // The licenses of the bundled libraries require that their text goes along with the app.
+    license: { fileName: 'licenses.md' },
+  },
   plugins: [react(), tailwindcss(), contentSecurityPolicy()],
   resolve: {
     alias: {
